@@ -582,23 +582,43 @@ function cambiarPestana(tab) {
     };
     document.getElementById('tituloModuloActivo').textContent = titulos[tab][0];
     document.getElementById('descripcionModuloActivo').textContent = titulos[tab][1];
+    if (window.matchMedia('(max-width: 767px)').matches) {
+        establecerAdminSidebarVisible(false);
+    }
     if (tab === 'reglas') {
         cargarDocumentoReglasAdmin();
     }
 }
 
-function toggleAdminSidebar() {
+function establecerAdminSidebarVisible(visible) {
     const workspace = document.querySelector('.admin-workspace');
-    const dashboard = document.getElementById('secDashboard');
     const boton = document.getElementById('btnToggleSidebar');
     const icono = document.getElementById('iconToggleSidebar');
-    const oculto = workspace.classList.toggle('sidebar-collapsed');
-    dashboard.classList.toggle('sidebar-collapsed', oculto);
-    boton.setAttribute('aria-expanded', String(!oculto));
-    boton.setAttribute('aria-label', oculto ? 'Mostrar menú' : 'Ocultar menú');
-    icono.classList.toggle('fa-bars', !oculto);
-    icono.classList.toggle('fa-xmark', oculto);
+    const sidebar = document.getElementById('adminSidebar');
+    const backdrop = document.getElementById('adminSidebarBackdrop');
+    if (!workspace || !boton || !icono || !sidebar || !backdrop) return;
+
+    workspace.classList.toggle('sidebar-collapsed', !visible);
+    boton.setAttribute('aria-expanded', String(visible));
+    boton.setAttribute('aria-label', visible ? 'Cerrar menú' : 'Mostrar menú');
+    icono.classList.toggle('fa-bars', !visible);
+    icono.classList.toggle('fa-xmark', visible);
+    sidebar.setAttribute('aria-hidden', String(!visible));
+    sidebar.inert = !visible;
+    backdrop.classList.toggle('hidden', !visible);
 }
+
+function toggleAdminSidebar() {
+    const boton = document.getElementById('btnToggleSidebar');
+    const visible = boton?.getAttribute('aria-expanded') === 'true';
+    establecerAdminSidebarVisible(!visible);
+}
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.getElementById('btnToggleSidebar')?.getAttribute('aria-expanded') === 'true') {
+        establecerAdminSidebarVisible(false);
+    }
+});
 
 function cambiarPestanaModal(pestana) {
     document.getElementById('tabModalGen').classList.add('hidden');

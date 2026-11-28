@@ -11,3 +11,102 @@
     margin-inline: auto;
     padding: 1rem;
 }
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+select,
+textarea {
+    max-width: 100%;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: 0 0 auto;
+}
+
+button,
+input[type="file"]::file-selector-button {
+    touch-action: manipulation;
+}
+
+#contenedorNavBoton > a,
+.portal-navbar__inner > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    .portal-main {
+        padding: .75rem;
+    }
+
+    .portal-navbar__inner {
+        gap: .75rem;
+    }
+
+    .portal-navbar__inner > button:first-child {
+        min-width: 0;
+    }
+
+    .portal-navbar__inner > button:first-child span {
+        font-size: .95rem;
+        white-space: nowrap;
+    }
+
+    #contenedorNavBoton {
+        flex: 0 0 auto;
+    }
+
+    #contenedorNavBoton > a {
+        min-height: 2.75rem;
+        padding-inline: .5rem;
+        white-space: nowrap;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+    select,
+    textarea {
+        font-size: 16px;
+    }
+
+    button,
+    select,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) {
+        min-height: 2.75rem;
+    }
+
+    input[type="file"] {
+        width: 100%;
+        max-width: 100%;
+        min-height: 2.75rem;
+        overflow: hidden;
+        font-size: .75rem;
+    }
+
+    .overflow-x-auto {
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #modalReglasCampamento > div {
+        height: 90dvh;
+        max-height: 90dvh;
+    }
+
+    #modalAyudaConsultas > div,
+    #modalVerQr > div {
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}

@@ -21,30 +21,30 @@
 <body class="bg-slate-100 min-h-screen text-gray-800 font-sans">
 
     <!-- NAVBAR -->
-    <nav class="bg-gray-900 text-white h-16 px-4 shadow-md sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto flex justify-between items-center h-full">
-            <div class="flex items-center gap-3">
-                <button id="btnToggleSidebar" type="button" onclick="toggleAdminSidebar()" aria-label="Ocultar menú"
+    <nav class="admin-navbar bg-gray-900 text-white h-16 px-4 shadow-md sticky top-0 z-50">
+        <div class="admin-navbar__inner max-w-7xl mx-auto flex justify-between items-center h-full">
+            <div class="admin-navbar__brand flex items-center gap-3">
+                <button id="btnToggleSidebar" type="button" onclick="toggleAdminSidebar()" aria-label="Cerrar menú"
                     aria-controls="adminSidebar" aria-expanded="true"
                     class="hidden text-white hover:bg-gray-700 px-2.5 py-2 rounded-lg transition">
-                    <i id="iconToggleSidebar" class="fa-solid fa-bars"></i>
+                    <i id="iconToggleSidebar" class="fa-solid fa-xmark"></i>
                 </button>
                 <span class="font-bold text-lg tracking-wide flex items-center gap-2">
                     <i class="fa-solid fa-shield-halved text-amber-400"></i> ADMIN JC2027
                 </span>
             </div>
-            <div class="flex items-center gap-3">
-                <button id="btnPerfilAdmin" onclick="abrirModalPerfilAdmin()"
+            <div class="admin-navbar__actions flex items-center gap-3">
+                <button id="btnPerfilAdmin" aria-label="Mi perfil" onclick="abrirModalPerfilAdmin()"
                     class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-amber-400 font-bold px-3 py-1.5 rounded-lg border border-gray-700 transition flex items-center gap-1">
                     <i class="fa-solid fa-user-gear"></i> <span id="txtAdminInfo">Mi Perfil</span>
                 </button>
                 <button id="btnCerrarSesion" onclick="cerrarSesion()"
                     class="hidden text-xs bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg transition">
-                    <i class="fa-solid fa-right-from-bracket"></i> Salir
+                    <i class="fa-solid fa-right-from-bracket"></i><span>Salir</span>
                 </button>
-                <a href="index.html"
+                <a href="index.html" aria-label="Portal público"
                     class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700 transition">
-                    Portal Público
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i><span>Portal Público</span>
                 </a>
             </div>
         </div>
@@ -81,10 +81,11 @@
     </section>
 
     <!-- DASHBOARD -->
-    <div id="secDashboard" class="hidden max-w-7xl mx-auto p-4 space-y-6">
+    <div id="secDashboard" class="hidden w-full p-4 space-y-6">
 
         <div class="admin-workspace">
-            <aside id="adminSidebar" class="admin-sidebar bg-white border border-gray-200 rounded-2xl shadow-sm p-3">
+            <aside id="adminSidebar" aria-hidden="false"
+                class="admin-sidebar bg-white border border-gray-200 shadow-xl p-3">
                 <p
                     class="hidden md:block px-3 pt-1 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-gray-400">
                     Módulos</p>
@@ -146,6 +147,8 @@
                     </button>
                 </nav>
             </aside>
+            <button id="adminSidebarBackdrop" type="button" aria-label="Cerrar menú"
+                onclick="toggleAdminSidebar()" class="admin-sidebar-backdrop hidden"></button>
             <main class="admin-workspace-content min-w-0 space-y-6">
                 <!-- MÉTRICAS DE PARTICIPANTES -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -456,13 +459,13 @@
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label for="newCi" class="text-xs font-bold text-gray-600">C.I. *</label>
-                                            <input type="text" id="newCi" required
+                                            <input type="text" id="newCi" required inputmode="numeric" autocomplete="off"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
                                         <div>
                                             <label for="newNombre" class="text-xs font-bold text-gray-600">Nombre
                                                 completo *</label>
-                                            <input type="text" id="newNombre" required
+                                            <input type="text" id="newNombre" required autocomplete="name"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
                                         <div>
@@ -483,7 +486,7 @@
                                         <div>
                                             <label for="newTel" class="text-xs font-bold text-gray-600">Teléfono /
                                                 WhatsApp</label>
-                                            <input type="text" id="newTel"
+                                            <input type="tel" id="newTel" inputmode="tel" autocomplete="tel"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
                                         <div>
@@ -530,7 +533,8 @@
                                         <div id="newDivPrecioManual" class="hidden">
                                             <label for="newPrecioManual" class="text-xs font-bold text-amber-800">Precio
                                                 personalizado (Bs)</label>
-                                            <input type="number" id="newPrecioManual"
+                                            <input type="number" id="newPrecioManual" min="0" step="0.01"
+                                                inputmode="decimal"
                                                 class="w-full mt-1 p-2.5 border border-amber-300 rounded-lg text-sm bg-amber-50 font-bold">
                                         </div>
                                         <div>
@@ -568,7 +572,7 @@
                                             <div>
                                                 <label for="newTutorTel"
                                                     class="text-xs font-bold text-gray-600">Teléfono del tutor</label>
-                                                <input type="text" id="newTutorTel"
+                                                <input type="tel" id="newTutorTel" inputmode="tel"
                                                     class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                                             </div>
                                         </div>
@@ -671,7 +675,8 @@
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-500 uppercase">Precio Oficial
                                         (Bs):</label>
-                                    <input type="number" step="0.01" id="catPrecio" placeholder="Precio (Bs)" required
+                                    <input type="number" min="0" step="0.01" inputmode="decimal" id="catPrecio"
+                                        placeholder="Precio (Bs)" required
                                         class="p-2.5 border rounded-xl text-xs bg-white w-full">
                                 </div>
 
@@ -766,7 +771,7 @@
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">Monto
                                         (Bs):</label>
-                                    <input type="number" step="0.01" id="pagoAdminMonto"
+                                    <input type="number" min="0" step="0.01" inputmode="decimal" id="pagoAdminMonto"
                                         placeholder="Monto Recibido (Bs)" required
                                         class="p-2.5 border rounded-xl text-xs bg-white font-bold w-full">
                                 </div>
@@ -828,7 +833,7 @@
                             <form onsubmit="registrarNuevoEgreso(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <input type="hidden" id="egIdEdit">
                                 <input type="text" id="egConcepto" placeholder="Concepto de Gasto" required
-                                    class="p-2.5 border rounded-xl text-xs bg-white">
+                                    class="w-full min-w-0 p-2.5 border rounded-xl text-xs bg-white">
                                 <select id="egCategoria" class="p-2.5 border rounded-xl text-xs bg-white">
                                     <option value="Alimentación">Alimentación</option>
                                     <option value="Logística">Logística</option>
@@ -836,9 +841,10 @@
                                     <option value="Transporte">Transporte</option>
                                     <option value="Otros">Otros Gastos</option>
                                 </select>
-                                <input type="number" step="0.01" id="egMonto" placeholder="Monto (Bs)" required
-                                    class="p-2.5 border rounded-xl text-xs bg-white">
-                                <div class="col-span-3 flex justify-end gap-2">
+                                <input type="number" min="0" step="0.01" inputmode="decimal" id="egMonto"
+                                    placeholder="Monto (Bs)" required
+                                    class="w-full min-w-0 p-2.5 border rounded-xl text-xs bg-white">
+                                <div class="col-span-1 flex justify-end gap-2 md:col-span-3">
                                     <button type="button" onclick="toggleFormulario('formContenedorEgreso')"
                                         class="bg-gray-200 text-gray-700 font-bold text-xs px-4 py-2 rounded-xl">Cancelar</button>
                                     <button type="submit"
@@ -974,7 +980,8 @@
                                 <input type="password" id="adminNewPass" placeholder="Mínimo 12 caracteres"
                                     minlength="12" maxlength="128" autocomplete="new-password" required
                                     class="p-2.5 border rounded-xl text-xs bg-white">
-                                <input type="text" id="adminNewTel" placeholder="Nº Celular / WhatsApp" required
+                                <input type="tel" id="adminNewTel" inputmode="tel" autocomplete="tel"
+                                    placeholder="Nº Celular / WhatsApp" required
                                     class="p-2.5 border rounded-xl text-xs bg-white font-bold text-emerald-800">
                                 <select id="adminRolSelect"
                                     class="p-2.5 border rounded-xl text-xs bg-white md:col-span-2"></select>
@@ -1215,7 +1222,7 @@
                 </div>
                 <div>
                     <label class="font-bold text-gray-600">Teléfono / WhatsApp</label>
-                    <input type="text" id="editAdminTel" required
+                    <input type="tel" id="editAdminTel" inputmode="tel" autocomplete="tel" required
                         class="w-full p-2.5 border rounded-xl font-bold text-emerald-800">
                 </div>
                 <div>
@@ -1342,7 +1349,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="text-xs font-bold text-gray-600">C.I.</label>
-                            <input type="text" id="editInsCi" required
+                            <input type="text" id="editInsCi" required inputmode="numeric" autocomplete="off"
                                 class="w-full p-2 border rounded-xl text-xs outline-none">
                         </div>
                         <div>
@@ -1364,7 +1371,7 @@
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-600">Teléfono / WhatsApp</label>
-                            <input type="text" id="editInsTel"
+                            <input type="tel" id="editInsTel" inputmode="tel" autocomplete="tel"
                                 class="w-full p-2 border rounded-xl text-xs outline-none">
                         </div>
                         <div>
@@ -1411,7 +1418,7 @@
                         </div>
                         <div id="editDivPrecioManual" class="hidden">
                             <label class="text-xs font-bold text-amber-800">Precio Personalizado (Bs)</label>
-                            <input type="number" id="editInsPrecioManual"
+                            <input type="number" min="0" step="0.01" inputmode="decimal" id="editInsPrecioManual"
                                 class="w-full p-2 border rounded-xl text-xs bg-amber-50 font-bold">
                         </div>
                         <div>
@@ -1478,7 +1485,7 @@
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-600">Teléfono del Tutor</label>
-                            <input type="text" id="editInsTutorTel"
+                            <input type="tel" id="editInsTutorTel" inputmode="tel"
                                 class="w-full p-2 border rounded-xl text-xs outline-none">
                         </div>
                     </div>

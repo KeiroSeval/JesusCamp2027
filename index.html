@@ -53,15 +53,15 @@
             <h2 class="text-xl font-bold text-gray-900 mb-1">Ingreso de Campamentista</h2>
             <p class="text-xs text-gray-500 mb-6">Ingresa tu C.I. para gestionar tu perfil, pagos y carta.</p>
 
-            <div class="space-y-3">
+            <form class="space-y-3" onsubmit="event.preventDefault(); buscarCampamentista()">
                 <input type="text" id="inputCI" inputmode="numeric" autocomplete="off" maxlength="24"
                     placeholder="Tu C.I. (ej. 87654321)"
                     class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-lg font-semibold tracking-wider">
-                <button onclick="buscarCampamentista()"
+                <button type="submit"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg transition">
                     Ingresar al Portal
                 </button>
-            </div>
+            </form>
             <p id="msgBusqueda" class="text-red-500 text-xs mt-3 hidden"></p>
         </section>
 
@@ -263,7 +263,8 @@
                     </div>
                     <div>
                         <label class="text-xs font-bold text-gray-500">Teléfono / WhatsApp</label>
-                        <input type="text" id="usrTelefono" disabled placeholder="Sin registrar"
+                        <input type="tel" id="usrTelefono" inputmode="tel" autocomplete="tel" disabled
+                            placeholder="Sin registrar"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
                     <div>
@@ -357,7 +358,8 @@
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-500">Teléfono del Tutor</label>
-                            <input type="text" id="usrTutorTel" disabled placeholder="Teléfono del Tutor"
+                            <input type="tel" id="usrTutorTel" inputmode="tel" disabled
+                                placeholder="Teléfono del Tutor"
                                 class="usr-input w-full mt-1 p-2.5 bg-white border border-gray-200 rounded-lg text-sm outline-none">
                         </div>
                     </div>
@@ -392,7 +394,8 @@
                     </div>
                     <div>
                         <label class="text-xs font-bold text-gray-500">Monto del Abono (Bs) *</label>
-                        <input type="number" id="pagoMonto" required placeholder="Ej. 50, 100"
+                        <input type="number" id="pagoMonto" min="0" step="0.01" inputmode="decimal" required
+                            placeholder="Ej. 50, 100"
                             class="w-full mt-1 p-3 border border-gray-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-green-600 font-bold">
                     </div>
                     <div>
