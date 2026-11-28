@@ -115,6 +115,33 @@
                         class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
                         <i class="fa-solid fa-file-invoice-dollar mr-1"></i><span class="tab-label">Ingresos & QR</span>
                     </button>
+                    <div id="navCompetenciasGroup" class="space-y-1">
+                        <button id="navCompetencias" type="button" title="Juegos, campeonatos y puntajes"
+                            aria-label="Juegos, campeonatos y puntajes" aria-controls="submenuCompetencias"
+                            aria-expanded="false" onclick="abrirCompetenciasDesdeNav()"
+                            class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
+                            <i class="fa-solid fa-trophy mr-1"></i><span class="tab-label flex-1">Competencias</span>
+                            <i class="fa-solid fa-chevron-down ml-auto text-[10px]"></i>
+                        </button>
+                        <div id="submenuCompetencias" class="hidden space-y-1 border-l border-gray-200 pl-3">
+                            <button type="button" data-vista="actividades" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('actividades')">
+                                <i class="fa-solid fa-list-check"></i><span>Actividades</span>
+                            </button>
+                            <div id="competenciasActividadNav" class="space-y-1"></div>
+                            <button type="button" data-vista="futbol" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('futbol')">
+                                <i class="fa-solid fa-futbol"></i><span>Campeonato de fútbol</span>
+                            </button>
+                            <button type="button" data-vista="voley" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('voley')">
+                                <i class="fa-solid fa-volleyball"></i><span>Campeonato de vóley</span>
+                            </button>
+                            <button type="button" data-vista="sanciones" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('sanciones')">
+                                <i class="fa-solid fa-scale-balanced"></i><span>Sanciones y premios</span>
+                            </button>
+                            <button type="button" data-vista="parametros" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('parametros')">
+                                <i class="fa-solid fa-sliders"></i><span>Parámetros</span>
+                            </button>
+                        </div>
+                    </div>
                     <button id="navEgresos" title="Egresos" aria-label="Egresos" onclick="cambiarPestana('egresos')"
                         class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
                         <i class="fa-solid fa-arrow-down-short-wide mr-1"></i><span class="tab-label">Egresos</span>
@@ -150,62 +177,66 @@
             <button id="adminSidebarBackdrop" type="button" aria-label="Cerrar menú"
                 onclick="toggleAdminSidebar()" class="admin-sidebar-backdrop hidden"></button>
             <main class="admin-workspace-content min-w-0 space-y-6">
-                <!-- MÉTRICAS DE PARTICIPANTES -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-blue-600 flex justify-between items-center">
-                        <div>
-                            <p class="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Campamentistas
-                            </p>
-                            <h3 class="text-2xl font-black text-gray-900 mt-0.5" id="stCampamentistas">0</h3>
+                <div id="dashboardCards" class="space-y-4">
+                    <!-- MÉTRICAS DE PARTICIPANTES -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-blue-600 flex justify-between items-center">
+                            <div>
+                                <p class="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">
+                                    Campamentistas
+                                </p>
+                                <h3 class="text-2xl font-black text-gray-900 mt-0.5" id="stCampamentistas">0</h3>
+                            </div>
+                            <div class="p-3 bg-blue-50 text-blue-600 rounded-xl"><i
+                                    class="fa-solid fa-person-hiking text-lg"></i>
+                            </div>
                         </div>
-                        <div class="p-3 bg-blue-50 text-blue-600 rounded-xl"><i
-                                class="fa-solid fa-person-hiking text-lg"></i>
+
+                        <div
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-purple-600 flex justify-between items-center">
+                            <div>
+                                <p class="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Staff
+                                    Totales
+                                </p>
+                                <h3 class="text-2xl font-black text-purple-700 mt-0.5" id="stStaff">0</h3>
+                            </div>
+                            <div class="p-3 bg-purple-50 text-purple-600 rounded-xl"><i
+                                    class="fa-solid fa-user-shield text-lg"></i>
+                            </div>
+                        </div>
+
+                        <div
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-emerald-600 flex justify-between items-center bg-emerald-50/20">
+                            <div>
+                                <p class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">Total
+                                    General
+                                    Participantes</p>
+                                <h3 class="text-2xl font-black text-emerald-600 mt-0.5" id="stTotalGeneral">0</h3>
+                            </div>
+                            <div class="p-3 bg-emerald-100 text-emerald-700 rounded-xl"><i
+                                    class="fa-solid fa-users text-lg"></i>
+                            </div>
                         </div>
                     </div>
 
-                    <div
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-purple-600 flex justify-between items-center">
-                        <div>
-                            <p class="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Staff Totales
-                            </p>
-                            <h3 class="text-2xl font-black text-purple-700 mt-0.5" id="stStaff">0</h3>
+                    <!-- FINANZAS -->
+                    <div id="contTarjetasFinanzas" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div id="cardTotalIngresos"
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-green-600">
+                            <p class="text-xs font-bold text-gray-400 uppercase">Total Ingresos</p>
+                            <h3 class="text-2xl font-black text-green-600 mt-1" id="stIngresos">Bs 0</h3>
                         </div>
-                        <div class="p-3 bg-purple-50 text-purple-600 rounded-xl"><i
-                                class="fa-solid fa-user-shield text-lg"></i>
+                        <div id="cardTotalEgresos"
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-red-600">
+                            <p class="text-xs font-bold text-gray-400 uppercase">Total Egresos</p>
+                            <h3 class="text-2xl font-black text-red-600 mt-1" id="stEgresos">Bs 0</h3>
                         </div>
-                    </div>
-
-                    <div
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-emerald-600 flex justify-between items-center bg-emerald-50/20">
-                        <div>
-                            <p class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">Total
-                                General
-                                Participantes</p>
-                            <h3 class="text-2xl font-black text-emerald-600 mt-0.5" id="stTotalGeneral">0</h3>
+                        <div id="cardBalanceNeto"
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-amber-500 bg-amber-50/30">
+                            <p class="text-xs font-bold text-amber-800 uppercase">Balance Neto</p>
+                            <h3 class="text-2xl font-black text-amber-600 mt-1" id="stBalance">Bs 0</h3>
                         </div>
-                        <div class="p-3 bg-emerald-100 text-emerald-700 rounded-xl"><i
-                                class="fa-solid fa-users text-lg"></i>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- FINANZAS -->
-                <div id="contTarjetasFinanzas" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div id="cardTotalIngresos"
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-green-600">
-                        <p class="text-xs font-bold text-gray-400 uppercase">Total Ingresos</p>
-                        <h3 class="text-2xl font-black text-green-600 mt-1" id="stIngresos">Bs 0</h3>
-                    </div>
-                    <div id="cardTotalEgresos"
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-red-600">
-                        <p class="text-xs font-bold text-gray-400 uppercase">Total Egresos</p>
-                        <h3 class="text-2xl font-black text-red-600 mt-1" id="stEgresos">Bs 0</h3>
-                    </div>
-                    <div id="cardBalanceNeto"
-                        class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-amber-500 bg-amber-50/30">
-                        <p class="text-xs font-bold text-amber-800 uppercase">Balance Neto</p>
-                        <h3 class="text-2xl font-black text-amber-600 mt-1" id="stBalance">Bs 0</h3>
                     </div>
                 </div>
                 <div class="border-b border-gray-200 pb-3">
@@ -1069,6 +1100,8 @@
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permReportesCrear"> Crear Reportes</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCompetencias"> Gestionar juegos y campeonatos</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permUsuarios"> Mod. Administradores</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permRoles"> Mod. Permisos y Roles</label>
@@ -1182,6 +1215,12 @@
                                     <i class="fa-solid fa-download"></i>
                                     Descargar documento actual
                                 </button>
+                                <button id="btnEliminarReglasAdmin" type="button"
+                                    onclick="eliminarDocumentoReglasAdmin()"
+                                    class="hidden bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold py-3 rounded-xl text-sm transition items-center justify-center gap-2">
+                                    <i class="fa-solid fa-trash"></i>
+                                    Eliminar documento actual
+                                </button>
                             </div>
 
                             <div class="h-[520px] bg-gray-100 border border-gray-200 rounded-xl overflow-hidden">
@@ -1191,6 +1230,247 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div id="tabCompetencias" class="tab-content hidden space-y-6">
+                    <p id="estadoCompetencias" class="text-xs font-semibold text-indigo-900" role="status"></p>
+                    <section id="seccionPuntajeGeneral" data-competencia-vista="actividades" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-ranking-star mr-2 text-amber-500"></i>Puntaje general por equipo</h3>
+                                <p class="mt-1 text-xs text-gray-500">Cada fila muestra el puntaje de una actividad, los premios y las sanciones; el total acumulado aparece encima de cada equipo.</p>
+                            </div>
+                            <button type="button" id="btnPuntajeGeneral" onclick="cargarTablaPuntajeGeneral()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold">
+                                <i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar puntajes
+                            </button>
+                        </div>
+                        <div id="tablaPuntajeGeneral"><p class="text-xs text-gray-500">Cargando puntajes...</p></div>
+                    </section>
+
+                    <section class="rounded-2xl border border-rose-200 bg-white p-4 shadow-sm sm:p-6">
+                        <div data-competencia-vista="parametros">
+                            <div class="mb-4">
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-sliders mr-2 text-rose-600"></i>Parámetros disciplinarios</h3>
+                                <p class="mt-1 text-xs text-gray-500">Define cuántos puntos se descuentan por cada tarjeta. Guarda los cambios antes de registrar sanciones.</p>
+                            </div>
+                            <form id="formConfigDisciplina" class="mb-5 grid grid-cols-1 gap-3 rounded-xl bg-rose-50 p-3 sm:grid-cols-4">
+                                <label class="text-xs font-bold text-gray-700">Descuento tarjeta amarilla
+                                    <input id="puntosAmarilla" type="number" min="0" step="0.5" value="1" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-700">Descuento tarjeta roja
+                                    <input id="puntosRoja" type="number" min="0" step="0.5" value="3" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-700">Descuento tarjeta blanca
+                                    <input id="puntosBlanca" type="number" min="0" step="0.5" value="2" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
+                                </label>
+                                <button type="submit" class="self-end rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-bold text-white">Guardar parámetros</button>
+                            </form>
+                        </div>
+                        <div data-competencia-vista="sanciones">
+                            <div class="mb-4">
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-hand mr-2 text-rose-600"></i>Registrar sanción</h3>
+                                <p class="mt-1 text-xs text-gray-500">Selecciona el equipo y, si corresponde, al participante sancionado.</p>
+                            </div>
+                        <form id="formSancionDisciplina" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            <input id="sancionIdEdit" type="hidden">
+                            <label class="text-xs font-bold text-gray-700">Equipo
+                                <select id="sancionEquipo" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm"></select>
+                            </label>
+                            <label class="text-xs font-bold text-gray-700">Participante (opcional)
+                                <select id="sancionParticipante" class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm"></select>
+                            </label>
+                            <label class="text-xs font-bold text-gray-700">Tarjeta
+                                <select id="sancionTipo" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
+                                    <option value="amarilla">Amarilla</option>
+                                    <option value="roja">Roja</option>
+                                    <option value="blanca">Blanca</option>
+                                </select>
+                            </label>
+                            <label class="text-xs font-bold text-gray-700 sm:col-span-2">Motivo
+                                <input id="sancionMotivo" maxlength="250" required placeholder="Describe brevemente el comportamiento" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                            </label>
+                            <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-5">
+                                <button id="btnGuardarSancion" type="submit" class="rounded-xl bg-rose-700 px-4 py-3 text-sm font-bold text-white">Registrar tarjeta y descuento</button>
+                                <button id="btnCancelarEdicionSancion" type="button" onclick="cancelarEdicionSancion()" class="hidden rounded-xl bg-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Cancelar edición</button>
+                            </div>
+                        </form>
+                        <div class="mt-5">
+                            <h4 class="mb-2 text-sm font-bold text-gray-800">Historial de sanciones</h4>
+                            <div id="listaSancionesDisciplina"><p class="text-xs text-gray-500">Cargando sanciones...</p></div>
+                        </div>
+                        <section class="mt-6 border-t border-amber-200 pt-5">
+                            <div class="mb-4">
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-award mr-2 text-amber-500"></i>Premios otorgados</h3>
+                                <p class="mt-1 text-xs text-gray-500">Registra reconocimientos y puntos adicionales para un equipo. Los premios se suman al puntaje general.</p>
+                            </div>
+                            <form id="formPremioCompetencia" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <input id="premioIdEdit" type="hidden">
+                                <label class="text-xs font-bold text-gray-700">Equipo
+                                    <select id="premioEquipo" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm"></select>
+                                </label>
+                                <label class="text-xs font-bold text-gray-700">Premio / reconocimiento
+                                    <input id="premioNombre" maxlength="100" required placeholder="Ej. Espíritu de equipo" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-700">Puntos
+                                    <input id="premioPuntos" type="number" min="0" step="0.5" required class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-700 sm:col-span-2 lg:col-span-4">Detalle (opcional)
+                                    <input id="premioDetalle" maxlength="250" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                                </label>
+                                <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+                                    <button id="btnGuardarPremio" type="submit" class="rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-white">Registrar premio</button>
+                                    <button id="btnCancelarEdicionPremio" type="button" onclick="cancelarEdicionPremio()" class="hidden rounded-xl bg-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Cancelar edición</button>
+                                </div>
+                            </form>
+                            <div class="mt-5">
+                                <h4 class="mb-2 text-sm font-bold text-gray-800">Premios ya otorgados</h4>
+                                <div id="listaPremiosCompetencia"><p class="text-xs text-gray-500">Cargando premios...</p></div>
+                            </div>
+                        </section>
+                        <details class="mt-5 rounded-lg border border-gray-200 p-3">
+                            <summary class="cursor-pointer text-xs font-bold text-gray-700">Migración necesaria para activar el registro disciplinario</summary>
+                            <p class="mt-2 text-xs text-gray-600">Ejecuta este script una vez en Supabase. Aplica en las tablas nuevas las políticas RLS equivalentes a las de <code>jc_actividades</code>.</p>
+                            <pre id="sqlDisciplina" class="mt-2 max-h-64 overflow-auto rounded-xl bg-slate-950 p-3 text-xs text-green-300"></pre>
+                            <button type="button" onclick="copiarSqlDisciplina()" class="mt-2 rounded-lg bg-gray-900 px-3 py-2 text-xs font-bold text-white">Copiar migración</button>
+                        </details>
+                        </div>
+                    </section>
+
+                    <section data-competencia-vista="parametros" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <div class="mb-4">
+                            <h3 class="font-bold text-gray-900">Configurar actividad o campeonato</h3>
+                            <p class="mt-1 text-xs text-gray-500">Configura aquí las actividades, equipos y puntuación antes de registrar resultados.</p>
+                        </div>
+                        <form id="formNuevaCompetencia" onsubmit="guardarCompetencia(event)"
+                            class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <div>
+                                <label for="competenciaNombre" class="mb-1 block text-xs font-bold text-gray-600">Nombre de la actividad *</label>
+                                <input id="competenciaIdEdit" type="hidden">
+                                <input id="competenciaNombre" required maxlength="100" placeholder="Ej. Búsqueda del tesoro"
+                                    class="w-full rounded-xl border border-gray-300 p-3 text-sm">
+                            </div>
+                            <div>
+                                <label for="competenciaTipo" class="mb-1 block text-xs font-bold text-gray-600">Tipo *</label>
+                                <select id="competenciaTipo" required onchange="actualizarFormularioCompetencia()"
+                                    class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                    <option value="juego">Juego / prueba por puntaje</option>
+                                    <option value="futbol">Campeonato de fútbol</option>
+                                    <option value="voley">Campeonato de vóley</option>
+                                </select>
+                            </div>
+                            <div id="contenedorModalidad">
+                                <label for="competenciaModalidad" class="mb-1 block text-xs font-bold text-gray-600">Formato del campeonato</label>
+                                <select id="competenciaModalidad" class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                    <option value="todos_contra_todos">Todos contra todos</option>
+                                    <option value="eliminacion_directa">Eliminación directa</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="competenciaFecha" class="mb-1 block text-xs font-bold text-gray-600">Fecha de inicio</label>
+                                <input id="competenciaFecha" type="date" class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                            </div>
+                            <div id="contenedorPuntosPartido" class="grid grid-cols-3 gap-2">
+                                <label class="text-xs font-bold text-gray-600">Puntos por victoria
+                                    <input id="competenciaPuntosVictoria" type="number" min="0" value="3"
+                                        class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Empate
+                                    <input id="competenciaPuntosEmpate" type="number" min="0" value="1"
+                                        class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Derrota
+                                    <input id="competenciaPuntosDerrota" type="number" min="0" value="0"
+                                        class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                </label>
+                            </div>
+                            <div id="configFutbol">
+                                <label for="futbolMinutos" class="mb-1 block text-xs font-bold text-gray-600">Minutos por tiempo</label>
+                                <input id="futbolMinutos" type="number" min="1" max="90" value="20"
+                                    class="w-full rounded-xl border border-gray-300 p-3 text-sm">
+                            </div>
+                            <div id="configVoley" class="grid grid-cols-2 gap-2">
+                                <label for="voleySetsGanar" class="text-xs font-bold text-gray-600">Sets para ganar
+                                    <select id="voleySetsGanar" class="mt-1 w-full rounded-xl border bg-white p-3 text-sm">
+                                        <option value="2">2 de 3 sets</option>
+                                        <option value="3" selected>3 de 5 sets</option>
+                                    </select>
+                                </label>
+                                <label for="voleyPuntosSet" class="text-xs font-bold text-gray-600">Puntos por set
+                                    <input id="voleyPuntosSet" type="number" min="1" value="25"
+                                        class="mt-1 w-full rounded-xl border p-3 text-sm">
+                                </label>
+                                <label for="voleyPuntosFinal" class="col-span-2 text-xs font-bold text-gray-600">Puntos del último set
+                                    <input id="voleyPuntosFinal" type="number" min="1" value="15"
+                                        class="mt-1 w-full rounded-xl border p-3 text-sm">
+                                </label>
+                            </div>
+                            <div class="md:col-span-2 xl:col-span-3">
+                                <span id="etiquetaEquiposCompetencia" class="mb-1 block text-xs font-bold text-gray-600">Equipos participantes *</span>
+                                <div id="equiposCompetencia" class="grid grid-cols-2 gap-2 rounded-xl border bg-gray-50 p-3 sm:grid-cols-3 lg:grid-cols-4">
+                                    <p class="col-span-full text-xs text-gray-500">Cargando equipos inscritos...</p>
+                                </div>
+                            </div>
+                            <div class="md:col-span-2 xl:col-span-3">
+                                <label for="competenciaReglas" class="mb-1 block text-xs font-bold text-gray-600">Reglas / notas</label>
+                                <textarea id="competenciaReglas" rows="2" maxlength="1000" placeholder="Reglas especiales, duración, criterios de desempate..."
+                                    class="w-full rounded-xl border border-gray-300 p-3 text-sm"></textarea>
+                            </div>
+                            <div class="md:col-span-2 xl:col-span-3">
+                                <p class="mb-2 text-xs font-bold text-gray-600">Puntaje general por puesto (editable)</p>
+                                <div class="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4">
+                                    <label class="text-xs text-gray-600">1.er lugar
+                                        <input id="puntosLugar1" type="number" min="0" value="10" required class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                    </label>
+                                    <label class="text-xs text-gray-600">2.º lugar
+                                        <input id="puntosLugar2" type="number" min="0" value="7" required class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                    </label>
+                                    <label class="text-xs text-gray-600">3.er lugar
+                                        <input id="puntosLugar3" type="number" min="0" value="5" required class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                    </label>
+                                    <label class="text-xs text-gray-600">4.º lugar
+                                        <input id="puntosLugar4" type="number" min="0" value="0" required class="mt-1 w-full rounded-lg border p-2 text-sm">
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="md:col-span-2 xl:col-span-3">
+                                <button id="btnGuardarCompetencia" type="submit" class="w-full rounded-xl bg-indigo-700 px-5 py-3 font-bold text-white hover:bg-indigo-800 sm:w-auto">
+                                    <i class="fa-solid fa-plus mr-1"></i>Crear actividad
+                                </button>
+                                <button id="btnCancelarEdicionCompetencia" type="button" onclick="cancelarEdicionCompetencia()" class="hidden rounded-xl bg-gray-200 px-5 py-3 font-bold text-gray-700">Cancelar edición</button>
+                            </div>
+                        </form>
+                        <div class="mt-6 border-t pt-5">
+                            <h4 class="mb-3 text-sm font-bold text-gray-800">Actividades configuradas</h4>
+                            <div id="listaConfiguracionCompetencias" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+                        </div>
+                    </section>
+
+                    <section data-competencia-vista="actividades" class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+                        <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm xl:col-span-1">
+                            <div class="mb-3 flex items-center justify-between gap-2">
+                                <h3 class="font-bold text-gray-900">Actividades</h3>
+                                <button type="button" onclick="cargarCompetencias()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold">
+                                    <i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar
+                                </button>
+                            </div>
+                            <div id="listaCompetencias" class="space-y-2">
+                                <p class="text-xs text-gray-500">Carga las actividades para comenzar.</p>
+                            </div>
+                        </div>
+                        <div id="detalleCompetencia" class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm xl:col-span-2">
+                            <div class="py-8 text-center text-sm text-gray-500">Selecciona una actividad o crea una nueva.</div>
+                        </div>
+                    </section>
+                    <section data-competencia-vista="futbol" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-futbol mr-2 text-emerald-700"></i>Campeonatos de fútbol</h3>
+                        <p class="mt-1 text-xs text-gray-500">Aquí aparecen los campeonatos configurados en Parámetros. Selecciona uno para registrar resultados y eventos.</p>
+                        <div id="listaCompetenciasFutbol" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+                    </section>
+                    <section data-competencia-vista="voley" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-volleyball mr-2 text-sky-700"></i>Campeonatos de vóley</h3>
+                        <p class="mt-1 text-xs text-gray-500">Aquí aparecen los campeonatos configurados en Parámetros. Selecciona uno para registrar resultados y eventos.</p>
+                        <div id="listaCompetenciasVoley" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+                    </section>
                 </div>
 
             </main>
@@ -1537,6 +1817,7 @@
     </div>
 
     <script src="assets/js/admin.js"></script>
+    <script src="assets/js/competitions.js"></script>
 </body>
 
 </html>

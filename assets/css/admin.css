@@ -74,6 +74,43 @@
     font-size: 1.125rem;
 }
 
+.admin-sidebar .competencia-subnav-btn {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    width: 100%;
+    min-height: 2.35rem;
+    padding: .5rem .65rem;
+    border: 1px solid transparent;
+    border-radius: .65rem;
+    color: #4b5563;
+    font-size: .75rem;
+    font-weight: 700;
+    text-align: left;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.admin-sidebar .competencia-subnav-btn:hover,
+.admin-sidebar .competencia-subnav-btn.is-active {
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+.admin-sidebar .competencia-subnav-btn[aria-current="page"] {
+    border-color: #c7d2fe;
+}
+
+.admin-sidebar .competencia-subnav-btn > i {
+    flex: 0 0 1rem;
+    text-align: center;
+}
+
+.admin-sidebar .competencia-subnav-btn--actividad {
+    padding-left: 1rem;
+    font-size: .7rem;
+    font-weight: 600;
+}
+
 @media (max-width: 767px) {
     #secDashboard {
         padding-inline: .75rem;
@@ -203,4 +240,21 @@ a:focus-visible {
         overflow-y: auto;
         overscroll-behavior: contain;
     }
+}
+
+.competencia-modal__panel {
+    max-height: 90vh;
+    max-height: 90dvh;
+}
+
+.competencia-tabla-partidos {
+    min-width: 560px;
+}
+
+.competencia-tabla-eventos {
+    min-width: 440px;
+}
+
+.competencia-tabla-posiciones {
+    min-width: 520px;
 }

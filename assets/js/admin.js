@@ -435,13 +435,18 @@ async function guardarCobroDirecto(e) {
 
     if (comprobanteUrl) payload.comprobante_url = comprobanteUrl;
 
+    let resultado;
     if (editId) {
-        await db.from('pagos').update(payload).eq('id', editId);
-        await registrarLogAuditoria('Edición Pago', 'Ingresos', `Actualizó pago ID: ${editId} a Bs ${monto}`);
+        resultado = await db.from('pagos').update(payload).eq('id', editId);
     } else {
-        await db.from('pagos').insert([payload]);
-        await registrarLogAuditoria('Cobro Directo', 'Ingresos', `Registró pago de Bs ${monto}`);
+        resultado = await db.from('pagos').insert([payload]);
     }
+    if (resultado.error) {
+        console.error('Error guardando pago:', resultado.error);
+        return alert(`No se pudo guardar el pago: ${resultado.error.message}`);
+    }
+    if (editId) await registrarLogAuditoria('Edición Pago', 'Ingresos', `Actualizó pago ID: ${editId} a Bs ${monto}`);
+    else await registrarLogAuditoria('Cobro Directo', 'Ingresos', `Registró pago de Bs ${monto}`);
 
     e.target.reset();
     toggleFormulario('formContenedorPagoDirecto');
@@ -514,8 +519,11 @@ async function cargarPendientes() {
 }
 
 async function procesarEdicion(idSol, estado) {
-    const { data: sol } = await db.from('solicitudes_edicion').select('*').eq('id', idSol).single();
-    await db.from('solicitudes_edicion').update({ estado: estado }).eq('id', idSol);
+    const { data: sol, error: errorSolicitud } = await db.from('solicitudes_edicion').select('*').eq('id', idSol).single();
+    if (errorSolicitud) {
+        console.error('Error consultando solicitud de edición:', errorSolicitud);
+        return alert(`No se pudo cargar la solicitud: ${errorSolicitud.message}`);
+    }
 
     if (estado === 'Aprobado' && sol) {
         const updatePayload = {};
@@ -536,17 +544,28 @@ async function procesarEdicion(idSol, estado) {
         if (sol.tutor_nombre !== undefined) updatePayload.tutor_nombre = sol.tutor_nombre;
         if (sol.tutor_telefono !== undefined) updatePayload.tutor_telefono = sol.tutor_telefono;
 
-        await db.from('inscritos').update(updatePayload).eq('id', sol.inscrito_id);
-        await registrarLogAuditoria('Aprobación Cambios', 'Pendientes', `Aprobó cambios de datos para campamentista.`);
+        const { error: errorInscrito } = await db.from('inscritos').update(updatePayload).eq('id', sol.inscrito_id);
+        if (errorInscrito) {
+            console.error('Error aplicando cambios solicitados al inscrito:', errorInscrito);
+            return alert(`No se pudieron aplicar los cambios al campamentista: ${errorInscrito.message}`);
+        }
     }
 
+    const { error: errorActualizarSolicitud } = await db.from('solicitudes_edicion').update({ estado }).eq('id', idSol);
+    if (errorActualizarSolicitud) {
+        console.error('Error actualizando estado de solicitud:', errorActualizarSolicitud);
+        return alert(`No se pudo actualizar la solicitud: ${errorActualizarSolicitud.message}`);
+    }
+    if (estado === 'Aprobado') {
+        await registrarLogAuditoria('Aprobación Cambios', 'Pendientes', 'Aprobó cambios de datos para campamentista.');
+    }
     cerrarModalVerCambios();
     alert(`Solicitud ${estado}.`);
     cargarTodoElDashboard();
 }
 
 function cambiarPestana(tab) {
-    const pestanasPermitidas = ['solicitudes', 'inscritos', 'campos', 'categorias', 'ingresos', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas'];
+    const pestanasPermitidas = ['solicitudes', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas'];
     if (!pestanasPermitidas.includes(tab)) return;
 
     const sufijo = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -565,6 +584,12 @@ function cambiarPestana(tab) {
     btnActivo.classList.add('bg-gray-900', 'text-white');
     btnActivo.setAttribute('aria-current', 'page');
     contenidoActivo.classList.remove('hidden');
+    document.getElementById('dashboardCards')?.classList.toggle('hidden', tab !== 'solicitudes');
+    if (tab === 'competencias') {
+        const submenu = document.getElementById('submenuCompetencias');
+        submenu?.classList.remove('hidden');
+        btnActivo.setAttribute('aria-expanded', 'true');
+    }
 
     const titulos = {
         solicitudes: ['Pendientes', 'Revisa y gestiona las tareas que requieren atención.'],
@@ -572,6 +597,7 @@ function cambiarPestana(tab) {
         campos: ['Campos y SQL', 'Configura los datos personalizados del formulario.'],
         categorias: ['Tipos de inscripción', 'Administra modalidades, precios y visibilidad.'],
         ingresos: ['Ingresos y QR', 'Registra pagos y consulta los ingresos del campamento.'],
+        competencias: ['Juegos, campeonatos y puntajes', 'Configura actividades por equipo, registra partidos y consulta la puntuación general.'],
         egresos: ['Egresos', 'Registra y revisa los gastos del campamento.'],
         reportes: ['Reportes avanzados', 'Explora y organiza los datos del campamento.'],
         usuarios: ['Administradores', 'Gestiona las cuentas de acceso al panel.'],
@@ -587,6 +613,9 @@ function cambiarPestana(tab) {
     }
     if (tab === 'reglas') {
         cargarDocumentoReglasAdmin();
+    }
+    if (tab === 'competencias') {
+        inicializarCompetencias();
     }
 }
 
@@ -672,13 +701,18 @@ async function guardarTipoInscripcion(e) {
 
     const payload = { nombre, precio, es_manual: esManual, es_visible: esVisible };
 
+    let resultado;
     if (id) {
-        await db.from('tipos_inscripcion').update(payload).eq('id', id);
-        await registrarLogAuditoria('Editar Categoría', 'Categorías', `Modificó categoría: ${nombre}`);
+        resultado = await db.from('tipos_inscripcion').update(payload).eq('id', id);
     } else {
-        await db.from('tipos_inscripcion').insert([payload]);
-        await registrarLogAuditoria('Nueva Categoría', 'Categorías', `Creó categoría: ${nombre}`);
+        resultado = await db.from('tipos_inscripcion').insert([payload]);
     }
+    if (resultado.error) {
+        console.error('Error guardando tipo de inscripción:', resultado.error);
+        return alert(`No se pudo guardar la categoría: ${resultado.error.message}`);
+    }
+    if (id) await registrarLogAuditoria('Editar Categoría', 'Categorías', `Modificó categoría: ${nombre}`);
+    else await registrarLogAuditoria('Nueva Categoría', 'Categorías', `Creó categoría: ${nombre}`);
 
     alert('Tipo de inscripción guardado correctamente.');
     toggleFormulario('formContenedorCategoria');
@@ -776,13 +810,18 @@ async function registrarNuevoEgreso(e) {
 
     const payload = { concepto, categoria, monto, registrado_por: adminSesion?.nombre || 'Admin' };
 
+    let resultado;
     if (id) {
-        await db.from('egresos').update(payload).eq('id', id);
-        await registrarLogAuditoria('Editar Egreso', 'Egresos', `Modificó egreso: ${concepto}`);
+        resultado = await db.from('egresos').update(payload).eq('id', id);
     } else {
-        await db.from('egresos').insert([payload]);
-        await registrarLogAuditoria('Nuevo Egreso', 'Egresos', `Registró egreso por Bs ${monto}`);
+        resultado = await db.from('egresos').insert([payload]);
     }
+    if (resultado.error) {
+        console.error('Error guardando egreso:', resultado.error);
+        return alert(`No se pudo guardar el egreso: ${resultado.error.message}`);
+    }
+    if (id) await registrarLogAuditoria('Editar Egreso', 'Egresos', `Modificó egreso: ${concepto}`);
+    else await registrarLogAuditoria('Nuevo Egreso', 'Egresos', `Registró egreso por Bs ${monto}`);
 
     alert('Egreso guardado correctamente.');
     toggleFormulario('formContenedorEgreso');
@@ -800,7 +839,11 @@ async function guardarAdmin(e) {
     if (pass.length < 12) return alert('La contraseña debe tener al menos 12 caracteres.');
     const hashHex = await calcularSHA256(pass);
 
-    await db.from('administradores').insert([{ nombre, usuario: user, password_hash: hashHex, telefono: tel, rol_id: rolId || null }]);
+    const { error } = await db.from('administradores').insert([{ nombre, usuario: user, password_hash: hashHex, telefono: tel, rol_id: rolId || null }]);
+    if (error) {
+        console.error('Error creando administrador:', error);
+        return alert(`No se pudo crear el administrador: ${error.message}`);
+    }
     await registrarLogAuditoria('Nuevo Admin', 'Administradores', `Creó usuario admin: ${user}`);
     alert('Administrador / Encargado registrado.');
     e.target.reset();
@@ -848,7 +891,11 @@ async function guardarEdicionAdmin(e) {
         payload.password_hash = await calcularSHA256(newPass);
     }
 
-    await db.from('administradores').update(payload).eq('id', id);
+    const { error } = await db.from('administradores').update(payload).eq('id', id);
+    if (error) {
+        console.error('Error actualizando administrador:', error);
+        return alert(`No se pudo actualizar el administrador: ${error.message}`);
+    }
     await registrarLogAuditoria('Edición Admin', 'Administradores', `Actualizó datos/contraseña de usuario: ${usuario}`);
     alert('Administrador actualizado con éxito.');
     cerrarModalEditAdmin();
@@ -958,6 +1005,7 @@ async function guardarRol(e) {
         egresosEliminar: document.getElementById('permEgresosEliminar').checked,
         reportesVer: document.getElementById('permReportesVer').checked,
         reportesCrear: document.getElementById('permReportesCrear').checked,
+        competencias: document.getElementById('permCompetencias').checked,
         usuarios: document.getElementById('permUsuarios').checked,
         roles: document.getElementById('permRoles').checked,
         reglas: document.getElementById('permReglas').checked,
@@ -965,13 +1013,18 @@ async function guardarRol(e) {
 
     const payload = { nombre, permisos };
 
+    let resultado;
     if (id) {
-        await db.from('roles').update(payload).eq('id', id);
-        await registrarLogAuditoria('Editar Rol', 'Roles', `Actualizó permisos del rol: ${nombre}`);
+        resultado = await db.from('roles').update(payload).eq('id', id);
     } else {
-        await db.from('roles').insert([payload]);
-        await registrarLogAuditoria('Nuevo Rol', 'Roles', `Creó rol: ${nombre}`);
+        resultado = await db.from('roles').insert([payload]);
     }
+    if (resultado.error) {
+        console.error('Error guardando rol:', resultado.error);
+        return alert(`No se pudo guardar el rol: ${resultado.error.message}`);
+    }
+    if (id) await registrarLogAuditoria('Editar Rol', 'Roles', `Actualizó permisos del rol: ${nombre}`);
+    else await registrarLogAuditoria('Nuevo Rol', 'Roles', `Creó rol: ${nombre}`);
 
     alert('Rol guardado correctamente.');
     toggleFormulario('formContenedorRol');
@@ -1042,6 +1095,9 @@ function aplicarPermisosVisuales() {
     document.getElementById('navInscritos').style.display = (esSuper || permisosAdmin.inscritosVer) ? 'block' : 'none';
     document.getElementById('navCategorias').style.display = (esSuper || permisosAdmin.categorias) ? 'block' : 'none';
     document.getElementById('navIngresos').style.display = (esSuper || permisosAdmin.ingresosVer) ? 'block' : 'none';
+    const puedeGestionarCompetencias = esSuper || permisosAdmin.competencias;
+    document.getElementById('navCompetenciasGroup').style.display = puedeGestionarCompetencias ? 'block' : 'none';
+    document.getElementById('navCompetencias').style.display = puedeGestionarCompetencias ? 'flex' : 'none';
     document.getElementById('navEgresos').style.display = (esSuper || permisosAdmin.egresosVer) ? 'block' : 'none';
     document.getElementById('navReportes').style.display = (esSuper || permisosAdmin.reportesVer) ? 'block' : 'none';
     document.getElementById('navUsuarios').style.display = (esSuper || permisosAdmin.usuarios) ? 'block' : 'none';
@@ -1754,6 +1810,14 @@ async function ejecutarAcciónProtegida() {
     if (!administradorConfirmado) return alert('Contraseña incorrecta.');
 
     document.getElementById('modalConfirmPass').classList.add('hidden');
+    const ejecutarMutacion = async (consulta, descripcion) => {
+        const { error } = await consulta;
+        if (!error) return true;
+        console.error(`Error al ${descripcion}:`, error);
+        accionPendienteProtegida = null;
+        alert(`No se pudo completar la operación: ${error.message}`);
+        return false;
+    };
 
     if (accionPendienteProtegida.tipo === 'guardarEdicionCompletaInscrito') {
         const id = document.getElementById('editInsId').value;
@@ -1762,7 +1826,7 @@ async function ejecutarAcciónProtegida() {
         const fechaNacVal = convertirFechaNacimientoISO(document.getElementById('editInsFechaNac').value.trim());
         const esMenorVal = fechaNacVal ? calcularEdad(fechaNacVal) < 18 : false;
 
-        await db.from('inscritos').update({
+        const { error: errorEdicion } = await db.from('inscritos').update({
             ci: document.getElementById('editInsCi').value,
             nombre_completo: nom,
             fecha_nacimiento: fechaNacVal,
@@ -1783,33 +1847,37 @@ async function ejecutarAcciónProtegida() {
             tutor_nombre: document.getElementById('editInsTutorNom').value,
             tutor_telefono: document.getElementById('editInsTutorTel').value
         }).eq('id', id);
+        if (errorEdicion) {
+            console.error('Error actualizando campamentista:', errorEdicion);
+            return alert(`No se pudo actualizar al campamentista: ${errorEdicion.message}`);
+        }
 
         await registrarLogAuditoria('Edición Completa', 'Inscritos', `Actualizó datos personales de: ${nom}`);
         cerrarModalCampamentista();
         alert('Campamentista / Staff actualizado con éxito.');
     } else if (accionPendienteProtegida.tipo === 'borrarCampamentista') {
-        await db.from('inscritos').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('inscritos').delete().eq('id', accionPendienteProtegida.id), 'eliminar campamentista'))) return;
         await registrarLogAuditoria('Eliminación', 'Inscritos', `Eliminó el registro ID: ${accionPendienteProtegida.id}`);
         cerrarModalCampamentista();
         alert('Registro eliminado.');
     } else if (accionPendienteProtegida.tipo === 'borrarIngreso') {
-        await db.from('pagos').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('pagos').delete().eq('id', accionPendienteProtegida.id), 'eliminar pago'))) return;
         await registrarLogAuditoria('Borrar Ingreso', 'Ingresos', `Eliminó pago ID: ${accionPendienteProtegida.id}`);
         alert('Ingreso eliminado.');
     } else if (accionPendienteProtegida.tipo === 'borrarEgreso') {
-        await db.from('egresos').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('egresos').delete().eq('id', accionPendienteProtegida.id), 'eliminar egreso'))) return;
         await registrarLogAuditoria('Borrar Egreso', 'Egresos', `Eliminó egreso ID: ${accionPendienteProtegida.id}`);
         alert('Egreso eliminado.');
     } else if (accionPendienteProtegida.tipo === 'borrarAdmin') {
-        await db.from('administradores').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('administradores').delete().eq('id', accionPendienteProtegida.id), 'eliminar administrador'))) return;
         await registrarLogAuditoria('Eliminar Admin', 'Administradores', `Eliminó admin ID: ${accionPendienteProtegida.id}`);
         alert('Administrador eliminado.');
     } else if (accionPendienteProtegida.tipo === 'borrarRol') {
-        await db.from('roles').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('roles').delete().eq('id', accionPendienteProtegida.id), 'eliminar rol'))) return;
         await registrarLogAuditoria('Eliminar Rol', 'Roles', `Eliminó rol ID: ${accionPendienteProtegida.id}`);
         alert('Rol eliminado.');
     } else if (accionPendienteProtegida.tipo === 'borrarCategoria') {
-        await db.from('tipos_inscripcion').delete().eq('id', accionPendienteProtegida.id);
+        if (!(await ejecutarMutacion(db.from('tipos_inscripcion').delete().eq('id', accionPendienteProtegida.id), 'eliminar categoría'))) return;
         await registrarLogAuditoria('Eliminar Tipo Inscripción', 'Categorías', `Eliminó tipo ID: ${accionPendienteProtegida.id}`);
         alert('Categoría eliminada.');
         cargarTiposInscripcion();
@@ -1945,6 +2013,7 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('permEgresosEliminar').checked = !!permisos.egresosEliminar;
     document.getElementById('permReportesVer').checked = !!permisos.reportesVer;
     document.getElementById('permReportesCrear').checked = !!permisos.reportesCrear;
+    document.getElementById('permCompetencias').checked = !!permisos.competencias;
     document.getElementById('permUsuarios').checked = !!permisos.usuarios;
     document.getElementById('permRoles').checked = !!permisos.roles;
     document.getElementById('permReglas').checked = !!permisos.reglas;
@@ -1953,14 +2022,22 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
 }
 
 async function procesarCarta(id, nuevoEstado, nombre) {
-    await db.from('inscritos').update({ estado_carta: nuevoEstado }).eq('id', id);
+    const { error } = await db.from('inscritos').update({ estado_carta: nuevoEstado }).eq('id', id);
+    if (error) {
+        console.error('Error actualizando estado de carta:', error);
+        return alert(`No se pudo actualizar la carta: ${error.message}`);
+    }
     await registrarLogAuditoria('Revisión Carta', 'Pendientes', `Marcó la carta de ${nombre} como: ${nuevoEstado}`);
     alert(`Carta marcada como: ${nuevoEstado}`);
     cargarTodoElDashboard();
 }
 
 async function procesarPago(id, estado, nombre, monto) {
-    await db.from('pagos').update({ estado: estado }).eq('id', id);
+    const { error } = await db.from('pagos').update({ estado }).eq('id', id);
+    if (error) {
+        console.error('Error actualizando estado del pago:', error);
+        return alert(`No se pudo actualizar el pago: ${error.message}`);
+    }
     await registrarLogAuditoria('Revisión Pago', 'Pendientes', `Marcó abono de Bs ${monto} de ${nombre} como: ${estado}`);
     cargarTodoElDashboard();
 }
@@ -1973,6 +2050,7 @@ async function cargarDocumentoReglasAdmin() {
     const visor = document.getElementById('visorReglasAdmin');
     const btnVer = document.getElementById('btnVerReglasAdmin');
     const btnDescargar = document.getElementById('btnDescargarReglasAdmin');
+    const btnEliminar = document.getElementById('btnEliminarReglasAdmin');
 
     const { data, error } = db.storage.from(REGLAS_BUCKET).getPublicUrl(REGLAS_PATH);
 
@@ -1982,6 +2060,7 @@ async function cargarDocumentoReglasAdmin() {
         visor.src = 'about:blank';
         btnVer.classList.add('hidden');
         btnDescargar.classList.add('hidden');
+        btnEliminar?.classList.add('hidden');
         return;
     }
 
@@ -2001,6 +2080,7 @@ async function cargarDocumentoReglasAdmin() {
     btnVer.href = urlConVersion;
     btnVer.classList.remove('hidden');
     btnDescargar.classList.remove('hidden');
+    btnEliminar?.classList.remove('hidden');
 }
 
 async function subirDocumentoReglas() {
@@ -2078,6 +2158,20 @@ async function descargarDocumentoReglasAdmin() {
     enlace.remove();
 
     setTimeout(() => URL.revokeObjectURL(objetoUrl), 1000);
+}
+
+async function eliminarDocumentoReglasAdmin() {
+    if (!confirm('¿Eliminar el documento publicado de reglas y recomendaciones?')) return;
+    const { error } = await db.storage.from(REGLAS_BUCKET).remove([REGLAS_PATH]);
+    if (error) {
+        console.error('Error eliminando documento de reglas:', error);
+        alert(`No se pudo eliminar el documento: ${error.message}`);
+        return;
+    }
+    await registrarLogAuditoria('Eliminación de documento', 'Reglas y recomendaciones',
+        'Eliminó el documento oficial publicado.');
+    await cargarDocumentoReglasAdmin();
+    alert('Documento eliminado.');
 }
 
 function cerrarSesion() { location.reload(); }
