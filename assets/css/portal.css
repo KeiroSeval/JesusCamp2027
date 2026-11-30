@@ -6,10 +6,151 @@
     margin-inline: auto;
 }
 
+.portal-navbar__brand,
+#contenedorNavBoton {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.portal-navbar__brand {
+    min-width: 0;
+}
+
+.portal-navbar__brand > button:first-child {
+    flex: 0 0 auto;
+}
+
+.portal-navbar__brand > button:last-child {
+    min-width: 0;
+}
+
 .portal-main {
     max-width: 56rem;
     margin-inline: auto;
     padding: 1rem;
+}
+
+.portal-main--workspace {
+    max-width: none;
+    margin-left: 17rem;
+    margin-right: 1rem;
+}
+
+.portal-workspace {
+    min-width: 0;
+}
+
+.portal-sidebar {
+    position: fixed;
+    z-index: 45;
+    top: 4.25rem;
+    bottom: 0;
+    left: 0;
+    width: 16rem;
+    overflow-y: auto;
+    transition: transform .2s ease, visibility .2s ease;
+}
+
+.portal-sidebar__nav {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+}
+
+.portal-sidebar__button {
+    display: flex;
+    width: 100%;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: .75rem;
+    border: 1px solid transparent;
+    border-radius: .75rem;
+    padding: .7rem .8rem;
+    color: #374151;
+    font-size: .8rem;
+    font-weight: 700;
+    text-align: left;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.portal-sidebar__button.hidden {
+    display: none;
+}
+
+.portal-sidebar__button:hover {
+    border-color: #e5e7eb;
+    background: #f9fafb;
+}
+
+.portal-sidebar__button[aria-current="page"] {
+    border-color: #c7d2fe;
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+.portal-sidebar__button:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.portal-sidebar__button i {
+    width: 1.15rem;
+    color: #6366f1;
+    text-align: center;
+}
+
+.portal-sidebar-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: 4rem 0 0;
+    width: 100%;
+    border: 0;
+    background: rgb(17 24 39 / 55%);
+}
+
+.portal-sidebar-backdrop[hidden] {
+    display: none;
+}
+
+.portal-workspace.sidebar-collapsed .portal-sidebar {
+    visibility: hidden;
+    transform: translateX(-105%);
+}
+
+.portal-details > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.portal-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.portal-details > summary::after {
+    content: "Mostrar";
+    float: right;
+    color: #4f46e5;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.portal-details[open] > summary::after {
+    content: "Ocultar";
+}
+
+.portal-button-primary {
+    background-color: #b45309;
+    color: #fff;
+}
+
+.portal-button-primary:hover {
+    background-color: #92400e;
+}
+
+.portal-button-primary:disabled {
+    cursor: not-allowed;
+    opacity: .6;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
@@ -31,7 +172,8 @@ input[type="file"]::file-selector-button {
 }
 
 #contenedorNavBoton > a,
-.portal-navbar__inner > button {
+#contenedorNavBoton > button:not(.hidden),
+.portal-navbar__brand > button:first-child {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -51,24 +193,39 @@ a:focus-visible {
         padding: .75rem;
     }
 
+    .portal-main--workspace {
+        max-width: none;
+        margin-inline: 0;
+    }
+
+    .portal-sidebar {
+        z-index: 55;
+        top: 3.75rem;
+        width: min(17rem, 88vw);
+        border-radius: 0 1rem 1rem 0;
+    }
+
+    .portal-workspace.sidebar-collapsed .portal-sidebar {
+        visibility: hidden;
+        transform: translateX(-105%);
+    }
+
     .portal-navbar__inner {
         gap: .75rem;
     }
 
-    .portal-navbar__inner > button:first-child {
-        min-width: 0;
-    }
-
-    .portal-navbar__inner > button:first-child span {
+    .portal-navbar__brand > button:last-child span {
         font-size: .95rem;
         white-space: nowrap;
     }
 
     #contenedorNavBoton {
         flex: 0 0 auto;
+        gap: .35rem;
     }
 
-    #contenedorNavBoton > a {
+    #contenedorNavBoton > a,
+    #contenedorNavBoton > button:not(.hidden) {
         min-height: 2.75rem;
         padding-inline: .5rem;
         white-space: nowrap;

@@ -86,29 +86,29 @@ function renderizarEquiposCompetencia() {
     const contenedor = document.getElementById('equiposCompetencia');
     if (!contenedor) return;
 
-    const equipos = [...new Set([
-        ...(listaInscritosGlobal || []).map(inscrito => String(inscrito.equipo || '').trim()),
-        ...actividadesCompetenciaGlobal.flatMap(actividad => actividad.equipos || [])
-    ]
-        .filter(equipo => equipo && equipo !== 'Sin Asignar'))].sort((a, b) => a.localeCompare(b, 'es'));
+    const equipos = obtenerEquiposCampamento();
 
     if (!equipos.length) {
-        contenedor.innerHTML = '<p class="col-span-full text-xs text-amber-800">No hay equipos asignados a inscritos todavía. Asigna los equipos desde Inscritos & Staff y actualiza la lista.</p>';
+        contenedor.innerHTML = '<p class="text-xs text-yellow-800">No hay equipos asignados a campamentistas. Asígnalos desde Inscritos &amp; Staff para configurar actividades.</p>';
         return;
     }
 
-    contenedor.innerHTML = equipos.map((equipo, indice) => `
-        <label class="flex min-w-0 items-center gap-2 rounded-lg bg-white p-2 text-xs font-semibold text-gray-700">
-            <input type="checkbox" class="equipo-competencia-check" value="${escaparHtml(equipo)}" id="equipoCompetencia${indice}">
-            <span class="truncate">${escaparHtml(equipo)}</span>
-        </label>`).join('');
+    contenedor.innerHTML = `<p class="text-xs text-gray-700">Todas las actividades incluirán automáticamente a los ${equipos.length} equipos que tienen campamentistas asignados:</p>
+        <p class="mt-2 flex flex-wrap gap-2">${equipos.map(equipo => `<span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-900">${escaparHtml(equipo)}</span>`).join('')}</p>`;
 }
 
 function obtenerEquiposCampamento() {
     return [...new Set([
-        ...(listaInscritosGlobal || []).map(inscrito => String(inscrito.equipo || '').trim()),
-        ...actividadesCompetenciaGlobal.flatMap(actividad => actividad.equipos || [])
-    ].filter(equipo => equipo && equipo !== 'Sin Asignar'))].sort((a, b) => a.localeCompare(b, 'es'));
+        ...(listaInscritosGlobal || [])
+            .filter(inscrito => !inscrito.es_staff)
+            .map(inscrito => String(inscrito.equipo || '').trim())
+    ].filter(equipo => equipo && equipo !== 'Sin Asignar'))]
+        .sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+function minimoParticipantesActividadCompetencia(actividad) {
+    const minimo = Number(actividad?.min_participantes_por_equipo);
+    return Number.isInteger(minimo) && minimo >= 1 ? minimo : 1;
 }
 
 function renderizarEquiposDisciplina() {
@@ -270,7 +270,7 @@ function renderizarListaSanciones() {
             <td class="p-2">${escaparHtml(sancion.motivo)}</td>
             <td class="p-2 text-right font-bold text-rose-700">−${Number(sancion.puntos_negativos).toLocaleString('es')}</td>
             <td class="p-2 text-center"><div class="flex justify-center gap-1">
-                <button type="button" onclick="prepararEditarSancion(decodeURIComponent('${argumentoSeguroJs(sancion.id)}'))" class="rounded-lg bg-amber-100 px-2 py-1 font-bold text-amber-900" aria-label="Editar sanción">Editar</button>
+                <button type="button" onclick="prepararEditarSancion(decodeURIComponent('${argumentoSeguroJs(sancion.id)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 font-bold text-yellow-900" aria-label="Editar sanción">Editar</button>
                 <button type="button" onclick="eliminarSancionCompetencia(decodeURIComponent('${argumentoSeguroJs(sancion.id)}'))" class="rounded-lg bg-rose-100 px-2 py-1 font-bold text-rose-800" aria-label="Eliminar sanción">Eliminar</button>
             </div></td>
         </tr>`).join('')}</tbody></table></div>`;
@@ -329,9 +329,9 @@ function renderizarListaPremios() {
             <td class="p-2 font-semibold">${escaparHtml(premio.equipo)}</td>
             <td class="p-2 font-bold">${escaparHtml(premio.nombre)}</td>
             <td class="p-2">${escaparHtml(premio.detalle || '—')}</td>
-            <td class="p-2 text-right font-bold text-amber-700">+${Number(premio.puntos).toLocaleString('es')}</td>
+            <td class="p-2 text-right font-bold text-yellow-700">+${Number(premio.puntos).toLocaleString('es')}</td>
             <td class="p-2 text-center"><div class="flex justify-center gap-1">
-                <button type="button" onclick="prepararEditarPremio(decodeURIComponent('${argumentoSeguroJs(premio.id)}'))" class="rounded-lg bg-amber-100 px-2 py-1 font-bold text-amber-900">Editar</button>
+                <button type="button" onclick="prepararEditarPremio(decodeURIComponent('${argumentoSeguroJs(premio.id)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 font-bold text-yellow-900">Editar</button>
                 <button type="button" onclick="eliminarPremioCompetencia(decodeURIComponent('${argumentoSeguroJs(premio.id)}'))" class="rounded-lg bg-rose-100 px-2 py-1 font-bold text-rose-800">Eliminar</button>
             </div></td>
         </tr>`).join('')}</tbody></table></div>`;
@@ -466,11 +466,14 @@ function renderizarListasDeportes() {
         if (!contenedor) return;
         const actividades = actividadesCompetenciaGlobal.filter(item => item.tipo === tipo);
         contenedor.innerHTML = actividades.length
-            ? actividades.map(actividad => `<button type="button" onclick="cambiarVistaCompetencias('actividades', decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))"
-                class="rounded-xl border border-gray-200 p-3 text-left hover:border-indigo-400 hover:bg-indigo-50">
-                <span class="block font-bold text-gray-800">${escaparHtml(actividad.nombre)}</span>
-                <span class="mt-1 block text-xs text-gray-500">${actividad.estado === 'finalizada' ? 'Finalizado' : 'En curso'} · ${(actividad.equipos || []).length} equipos</span>
-            </button>`).join('')
+            ? actividades.map(actividad => `<details class="rounded-xl border border-gray-200 bg-white">
+                <summary class="cursor-pointer p-3 text-sm font-bold text-gray-800">${escaparHtml(actividad.nombre)} <span class="text-xs font-normal text-gray-500">· ${actividad.estado === 'finalizada' ? 'Finalizado' : 'En curso'}</span></summary>
+                <div class="border-t p-3">
+                    <p class="mb-2 text-xs text-gray-600">${(actividad.equipos || []).length} equipos · mínimo ${minimoParticipantesActividadCompetencia(actividad)} participante(s) por equipo</p>
+                    <button type="button" onclick="cambiarVistaCompetencias('actividades', decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))"
+                        class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Abrir campeonato</button>
+                </div>
+            </details>`).join('')
             : '<p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">No hay campeonatos configurados de este tipo. Crea uno en Parámetros.</p>';
     });
 }
@@ -483,9 +486,7 @@ function actualizarFormularioCompetencia() {
     document.getElementById('configFutbol')?.classList.toggle('hidden', tipo !== 'futbol');
     document.getElementById('configVoley')?.classList.toggle('hidden', tipo !== 'voley');
     const etiquetaEquipos = document.getElementById('etiquetaEquiposCompetencia');
-    if (etiquetaEquipos) etiquetaEquipos.textContent = esDeporte
-        ? 'Selecciona exactamente 4 equipos para el campeonato *'
-        : 'Equipos participantes *';
+    if (etiquetaEquipos) etiquetaEquipos.textContent = 'Equipos incluidos automáticamente';
 }
 
 async function copiarSqlDisciplina() {
@@ -501,6 +502,12 @@ async function copiarSqlDisciplina() {
 function validarActividadCompetencia(actividad) {
     if (!actividad) throw new Error('No se seleccionó una actividad.');
     if (actividad.estado === 'finalizada') throw new Error('Esta actividad ya está finalizada.');
+    if (typeof obtenerEquiposSinRoster === 'function') {
+        const pendientes = obtenerEquiposSinRoster(actividad);
+        if (pendientes.length) {
+            throw new Error(`Antes de habilitar esta actividad, registra el mínimo de ${minimoParticipantesActividadCompetencia(actividad)} participante(s) por equipo. Pendiente: ${pendientes.join(', ')}.`);
+        }
+    }
 }
 
 async function cargarCompetencias() {
@@ -519,7 +526,12 @@ async function cargarCompetencias() {
         return;
     }
 
-    actividadesCompetenciaGlobal = data || [];
+    const equiposActuales = obtenerEquiposCampamento();
+    actividadesCompetenciaGlobal = (data || []).map(actividad => ({
+        ...actividad,
+        equipos: equiposActuales,
+        min_participantes_por_equipo: minimoParticipantesActividadCompetencia(actividad)
+    }));
     renderizarEquiposCompetencia();
     renderizarEquiposDisciplina();
     await cargarTablaPuntajeGeneral();
@@ -544,18 +556,20 @@ async function cargarCompetencias() {
 function renderizarListaCompetencias() {
     const lista = document.getElementById('listaCompetencias');
     const nombresTipo = { juego: 'Juego / prueba', futbol: 'Fútbol', voley: 'Vóley' };
-    const renderActividad = actividad => `
-        <button type="button" data-actividad-id="${escaparHtml(actividad.id)}"
-            class="competencia-seleccionar w-full rounded-xl border p-3 text-left transition hover:border-indigo-400 hover:bg-indigo-50 ${actividadCompetenciaActiva?.id === actividad.id ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200 bg-white'}">
-            <span class="flex items-start justify-between gap-2">
-                <span class="font-bold text-gray-800">${escaparHtml(actividad.nombre)}</span>
-                <span class="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-600">${escaparHtml(nombresTipo[actividad.tipo] || actividad.tipo)}</span>
-            </span>
-            <span class="mt-1 block text-[11px] text-gray-500">${(actividad.equipos || []).length} equipo(s) · ${actividad.estado === 'finalizada' ? 'Finalizada' : 'Activa'}</span>
-        </button>`;
     if (lista) {
         lista.innerHTML = actividadesCompetenciaGlobal.length
-            ? actividadesCompetenciaGlobal.map(renderActividad).join('')
+            ? actividadesCompetenciaGlobal.map(actividad => `<details class="rounded-xl border border-gray-200 bg-white">
+                <summary class="cursor-pointer list-none p-3">
+                    <span class="flex items-start justify-between gap-2">
+                        <span class="font-bold text-gray-800">${escaparHtml(actividad.nombre)}</span>
+                        <span class="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-600">${escaparHtml(nombresTipo[actividad.tipo] || actividad.tipo)}</span>
+                    </span>
+                    <span class="mt-1 block text-[11px] text-gray-500">${(actividad.equipos || []).length} equipo(s) · mínimo ${minimoParticipantesActividadCompetencia(actividad)} por equipo · ${actividad.estado === 'finalizada' ? 'Finalizada' : 'Activa'}</span>
+                </summary>
+                <div class="border-t p-3">
+                    <button type="button" data-actividad-id="${escaparHtml(actividad.id)}" class="competencia-seleccionar rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Abrir actividad</button>
+                </div>
+            </details>`).join('')
             : '<p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">Aún no hay actividades configuradas. Crea una en Parámetros.</p>';
         lista.querySelectorAll('.competencia-seleccionar').forEach(boton => {
             boton.addEventListener('click', () => cambiarVistaCompetencias('actividades', boton.dataset.actividadId));
@@ -574,16 +588,16 @@ function renderizarListaCompetencias() {
     const configuracion = document.getElementById('listaConfiguracionCompetencias');
     if (configuracion) {
         configuracion.innerHTML = actividadesCompetenciaGlobal.length
-            ? actividadesCompetenciaGlobal.map(actividad => `<div class="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-gray-200 p-3">
-                <button type="button" onclick="cambiarVistaCompetencias('actividades', decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))" class="min-w-0 flex-1 text-left">
+            ? actividadesCompetenciaGlobal.map(actividad => `<details class="rounded-xl border border-gray-200 bg-white">
+                <summary class="cursor-pointer p-3">
                     <span class="block truncate font-bold text-gray-800">${escaparHtml(actividad.nombre)}</span>
-                    <span class="block text-[11px] text-gray-500">${escaparHtml(nombresTipo[actividad.tipo] || actividad.tipo)} · ${actividad.estado === 'finalizada' ? 'Finalizada' : 'Activa'}</span>
-                </button>
-                <div class="flex shrink-0 gap-1">
-                    <button type="button" onclick="prepararEditarCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))" class="rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Editar</button>
+                    <span class="block text-[11px] text-gray-500">${escaparHtml(nombresTipo[actividad.tipo] || actividad.tipo)} · ${actividad.estado === 'finalizada' ? 'Finalizada' : 'Activa'} · ${(actividad.equipos || []).length} equipos</span>
+                </summary>
+                <div class="flex gap-2 border-t p-3">
+                    <button type="button" onclick="prepararEditarCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 text-xs font-bold text-yellow-900">Editar</button>
                     <button type="button" onclick="eliminarActividadCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'))" class="rounded-lg bg-rose-100 px-2 py-1 text-xs font-bold text-rose-800">Eliminar</button>
                 </div>
-            </div>`).join('')
+            </details>`).join('')
             : '<p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">Todavía no hay actividades configuradas.</p>';
     }
 }
@@ -593,12 +607,35 @@ async function guardarCompetencia(event) {
     const editId = document.getElementById('competenciaIdEdit').value;
     const actividadExistente = actividadesCompetenciaGlobal.find(item => String(item.id) === String(editId));
     const tipo = document.getElementById('competenciaTipo').value;
-    const equipos = [...document.querySelectorAll('.equipo-competencia-check:checked')].map(campo => campo.value);
+    const equipos = obtenerEquiposCampamento();
     const deporte = tipo === 'futbol' || tipo === 'voley';
     const modalidad = deporte ? document.getElementById('competenciaModalidad').value : 'libre';
 
-    if (!equipos.length || (deporte && equipos.length !== 4)) {
-        alert(deporte ? 'Selecciona exactamente cuatro equipos para el campeonato.' : 'Selecciona al menos un equipo para el juego.');
+    if (!equipos.length) {
+        alert('Asigna al menos un equipo a campamentistas antes de crear la actividad.');
+        return;
+    }
+    if (deporte && equipos.length < 2) {
+        alert('Un campeonato de fútbol o vóley requiere al menos dos equipos asignados.');
+        return;
+    }
+    const minimoParticipantes = Number(document.getElementById('competenciaMinParticipantes').value);
+    if (!Number.isInteger(minimoParticipantes) || minimoParticipantes < 1) {
+        alert('El mínimo de participantes por equipo debe ser un número entero de al menos 1.');
+        document.getElementById('competenciaMinParticipantes').focus();
+        return;
+    }
+    const equiposConPocosInscritos = equipos.filter(equipo =>
+        (listaInscritosGlobal || []).filter(persona => !persona.es_staff && persona.equipo === equipo).length < minimoParticipantes
+    );
+    if (equiposConPocosInscritos.length) {
+        alert(`El mínimo supera la cantidad de campamentistas asignados a: ${equiposConPocosInscritos.join(', ')}.`);
+        return;
+    }
+    const fechaRealizacion = document.getElementById('competenciaFecha').value;
+    if (!fechaRealizacion) {
+        alert('Cada actividad debe tener una fecha de realización.');
+        document.getElementById('competenciaFecha').focus();
         return;
     }
     if (tipo === 'futbol' && (!Number.isInteger(Number(document.getElementById('futbolMinutos').value)) || Number(document.getElementById('futbolMinutos').value) < 1)) {
@@ -635,8 +672,10 @@ async function guardarCompetencia(event) {
         tipo,
         modalidad,
         equipos,
+        min_participantes_por_equipo: minimoParticipantes,
         reglas: document.getElementById('competenciaReglas').value.trim(),
-        fecha_inicio: document.getElementById('competenciaFecha').value || null,
+        fecha_inicio: fechaRealizacion,
+        fecha_realizacion: fechaRealizacion,
         deporte_config: tipo === 'futbol'
             ? {
                 ...(actividadExistente?.deporte_config || {}),
@@ -675,6 +714,7 @@ async function guardarCompetencia(event) {
     document.getElementById('competenciaPuntosVictoria').value = '3';
     document.getElementById('competenciaPuntosEmpate').value = '1';
     document.getElementById('competenciaPuntosDerrota').value = '0';
+    document.getElementById('competenciaMinParticipantes').value = '1';
     document.getElementById('puntosLugar1').value = '10';
     document.getElementById('puntosLugar2').value = '7';
     document.getElementById('puntosLugar3').value = '5';
@@ -695,7 +735,8 @@ function prepararEditarCompetencia(id) {
     document.getElementById('competenciaTipo').value = actividad.tipo;
     document.getElementById('competenciaTipo').disabled = true;
     document.getElementById('competenciaModalidad').value = actividad.modalidad || 'todos_contra_todos';
-    document.getElementById('competenciaFecha').value = actividad.fecha_inicio || '';
+    document.getElementById('competenciaFecha').value = actividad.fecha_realizacion || actividad.fecha_inicio || '';
+    document.getElementById('competenciaMinParticipantes').value = minimoParticipantesActividadCompetencia(actividad);
     document.getElementById('competenciaPuntosVictoria').value = actividad.puntos_victoria ?? 3;
     document.getElementById('competenciaPuntosEmpate').value = actividad.puntos_empate ?? 1;
     document.getElementById('competenciaPuntosDerrota').value = actividad.puntos_derrota ?? 0;
@@ -710,9 +751,6 @@ function prepararEditarCompetencia(id) {
     document.getElementById('puntosLugar3').value = puntos['3'] ?? 5;
     document.getElementById('puntosLugar4').value = puntos['4'] ?? 0;
     renderizarEquiposCompetencia();
-    document.querySelectorAll('.equipo-competencia-check').forEach(campo => {
-        campo.checked = (actividad.equipos || []).includes(campo.value);
-    });
     actualizarFormularioCompetencia();
     document.getElementById('btnGuardarCompetencia').innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Guardar cambios';
     document.getElementById('btnCancelarEdicionCompetencia').classList.remove('hidden');
@@ -774,13 +812,17 @@ async function eliminarActividadCompetencia(id) {
 async function cargarTablaPuntajeGeneral() {
     const contenedor = document.getElementById('tablaPuntajeGeneral');
     if (!contenedor) return;
-    const [puntajesResult, sancionesResult, premiosResult] = await Promise.all([
+    const [puntajesResult, sancionesResult, premiosResult, sancionesDiariasResult] = await Promise.all([
         db.from('jc_puntajes').select('actividad_id, equipo, puntos'),
         db.from('jc_sanciones').select('equipo, puntos_negativos'),
-        db.from('jc_premios').select('equipo, puntos')
+        db.from('jc_premios').select('equipo, puntos'),
+        db.rpc('jc_admin_sanciones_diarias', {
+            ...parametrosAdminRPC(),
+            p_fecha: null
+        })
     ]);
-    if (puntajesResult.error || sancionesResult.error || premiosResult.error) {
-        const error = puntajesResult.error || sancionesResult.error || premiosResult.error;
+    if (puntajesResult.error || sancionesResult.error || premiosResult.error || sancionesDiariasResult.error) {
+        const error = puntajesResult.error || sancionesResult.error || premiosResult.error || sancionesDiariasResult.error;
         console.error('Error cargando puntaje general:', error);
         contenedor.innerHTML = `<p class="rounded-xl bg-red-50 p-3 text-xs text-red-800">No se pudo calcular la tabla general: ${escaparHtml(error.message)}</p>`;
         return;
@@ -814,6 +856,11 @@ async function cargarTablaPuntajeGeneral() {
         equipos.add(registro.equipo);
         asegurarTotal(registro.equipo).sanciones += puntos;
     });
+    (sancionesDiariasResult.data || []).forEach(registro => {
+        const puntos = Number(registro.puntos_negativos) || 0;
+        equipos.add(registro.equipo);
+        asegurarTotal(registro.equipo).sanciones += puntos;
+    });
 
     if (!equipos.size) {
         contenedor.innerHTML = '<p class="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">No hay equipos asignados ni puntajes cargados.</p>';
@@ -839,7 +886,7 @@ async function cargarTablaPuntajeGeneral() {
             id: 'premios',
             nombre: 'Premios',
             tipo: 'Reconocimientos',
-            clase: 'font-semibold text-amber-700',
+            clase: 'font-semibold text-yellow-700',
             puntos: new Map([...totales].map(([equipo, total]) => [equipo, total.premios]))
         }
     ];
@@ -877,7 +924,7 @@ async function cargarTablaPuntajeGeneral() {
                     const valor = fila.id === 'sanciones' && puntos < 0
                         ? `−${formatoPuntos(Math.abs(puntos))}`
                         : formatoPuntos(puntos);
-                    return `<td class="border-l border-gray-100 p-3 text-center font-semibold ${fila.id === 'sanciones' && puntos < 0 ? 'text-rose-700' : fila.id === 'premios' && puntos > 0 ? 'text-amber-700' : 'text-gray-700'}">${valor}</td>`;
+                    return `<td class="border-l border-gray-100 p-3 text-center font-semibold ${fila.id === 'sanciones' && puntos < 0 ? 'text-rose-700' : fila.id === 'premios' && puntos > 0 ? 'text-yellow-700' : 'text-gray-700'}">${valor}</td>`;
                 }).join('')}
             </tr>`).join('')}
         </tbody>
@@ -953,7 +1000,7 @@ function renderizarDetalleJuego(actividad) {
             <div><h3 class="font-bold text-gray-900">${escaparHtml(actividad.nombre)}</h3>
             <p class="mt-1 text-xs text-gray-500">${(actividad.equipos || []).map(escaparHtml).join(' · ')}</p></div>
             <button type="button" onclick="finalizarActividadCompetencia('${argumentoSeguroJs(actividad.id)}')"
-                class="rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900" ${actividad.estado === 'finalizada' ? 'disabled' : ''}>
+                class="rounded-lg bg-yellow-100 px-3 py-2 text-xs font-bold text-yellow-900" ${actividad.estado === 'finalizada' ? 'disabled' : ''}>
                 ${actividad.estado === 'finalizada' ? 'Actividad finalizada' : 'Finalizar actividad'}
             </button>
         </div>
@@ -985,70 +1032,32 @@ function renderizarDetalleJuego(actividad) {
 function renderizarFormularioParticipantes(actividad) {
     const participantes = actividad.deporte_config?.participantes || {};
     const equipos = (actividad.equipos || []).map(equipo => {
-        const inscritos = (listaInscritosGlobal || []).filter(persona => persona.equipo === equipo);
-        const seleccionados = participantes[equipo] || [];
-        return `<fieldset class="min-w-0 rounded-xl border bg-white p-3">
-            <legend class="px-1 text-xs font-bold text-gray-800">${escaparHtml(equipo)}</legend>
-            ${inscritos.length ? `<div class="mt-1 max-h-48 space-y-2 overflow-y-auto">${inscritos.map(persona => `
-                <label class="flex min-w-0 items-start gap-2 text-xs text-gray-700">
-                    <input type="checkbox" class="participante-deportivo-check mt-0.5" data-equipo="${escaparHtml(equipo)}"
-                        value="${escaparHtml(persona.id)}" ${seleccionados.some(id => String(id) === String(persona.id)) ? 'checked' : ''}>
-                    <span class="break-words">${escaparHtml(persona.nombre_completo)}</span>
-                </label>`).join('')}</div>` : '<p class="mt-1 text-xs text-amber-700">No hay inscritos asignados a este equipo.</p>'}
-        </fieldset>`;
+        const ids = new Set((participantes[equipo] || []).map(id => String(id)));
+        const inscritos = (listaInscritosGlobal || []).filter(persona =>
+            !persona.es_staff && persona.equipo === equipo && ids.has(String(persona.id))
+        );
+        const minimo = minimoParticipantesActividadCompetencia(actividad);
+        const completo = inscritos.length >= minimo;
+        return `<details class="rounded-xl border bg-white">
+            <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-800">
+                ${escaparHtml(equipo)} <span class="${completo ? 'text-green-700' : 'text-red-700'}">· ${inscritos.length}/${minimo} mínimo</span>
+            </summary>
+            <div class="border-t px-3 py-2 text-xs text-gray-700">
+                ${inscritos.length ? inscritos.map(persona => `<p class="py-1">${escaparHtml(persona.nombre_completo)}</p>`).join('') : 'Aún no hay participantes en la lista.'}
+            </div>
+        </details>`;
     }).join('');
     return `<section class="mt-5 rounded-xl border border-sky-200 bg-sky-50 p-3 sm:p-4">
-        <h4 class="font-bold text-sky-950">Inscripción de participantes por equipo</h4>
-        <p class="mt-1 text-xs text-sky-800">Selecciona quiénes jugarán en este campeonato. Solo estas personas aparecerán al registrar goles, tarjetas y eventos.</p>
-        <form id="formParticipantesDeportivos" class="mt-3">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">${equipos}</div>
-            <button type="submit" class="mt-3 rounded-lg bg-sky-800 px-4 py-2.5 text-sm font-bold text-white">Guardar participantes</button>
-        </form>
+        <h4 class="font-bold text-sky-950">Participantes inscritos por equipo</h4>
+        <p class="mt-1 text-xs text-sky-800">Estas listas se administran desde Participantes por actividad. Para habilitar resultados, cada equipo debe alcanzar el mínimo configurado.</p>
+        <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">${equipos || '<p class="text-xs text-yellow-800">No hay equipos asignados actualmente.</p>'}</div>
     </section>`;
 }
 
 function equiposSinParticipantes(actividad, equipos = actividad?.equipos || []) {
     const participantes = actividad?.deporte_config?.participantes || {};
-    return equipos.filter(equipo => !Array.isArray(participantes[equipo]) || !participantes[equipo].length);
-}
-
-async function guardarParticipantesCompetencia(event) {
-    event.preventDefault();
-    const actividad = actividadCompetenciaActiva;
-    try {
-        validarActividadCompetencia(actividad);
-    } catch (error) {
-        alert(error.message);
-        return;
-    }
-
-    const participantes = Object.fromEntries((actividad.equipos || []).map(equipo => [
-        equipo,
-        [...document.querySelectorAll('.participante-deportivo-check:checked')]
-            .filter(check => check.dataset.equipo === equipo)
-            .map(check => check.value)
-    ]));
-    const equiposSinJugadores = Object.entries(participantes)
-        .filter(([, inscritos]) => !inscritos.length)
-        .map(([equipo]) => equipo);
-    if (equiposSinJugadores.length) {
-        alert(`Selecciona al menos un participante por equipo. Falta: ${equiposSinJugadores.join(', ')}.`);
-        return;
-    }
-
-    const configuracion = { ...(actividad.deporte_config || {}), participantes };
-    const { error } = await db.from('jc_actividades')
-        .update({ deporte_config: configuracion })
-        .eq('id', actividad.id);
-    if (error) {
-        console.error('Error guardando participantes del campeonato:', error);
-        mostrarErrorCompetencias(`No se pudieron guardar los participantes: ${error.message}`);
-        return;
-    }
-    actividad.deporte_config = configuracion;
-    await registrarLogAuditoria('Participantes deportivos', 'Competencias', `Actualizó jugadores inscritos en ${actividad.nombre}.`);
-    mostrarEstadoCompetencias('Participantes guardados por equipo.');
-    await abrirDetalleCompetencia(actividad.id);
+    const minimo = minimoParticipantesActividadCompetencia(actividad);
+    return equipos.filter(equipo => !Array.isArray(participantes[equipo]) || participantes[equipo].length < minimo);
 }
 
 function renderizarFilasPuntaje(actividad, puntajes) {
@@ -1057,7 +1066,7 @@ function renderizarFilasPuntaje(actividad, puntajes) {
         <thead class="bg-gray-50 text-xs uppercase text-gray-500"><tr><th class="p-3">Equipo</th><th class="p-3">Detalle / Puesto</th><th class="p-3 text-right">Puntos</th><th class="p-3 text-center">Acciones</th></tr></thead>
         <tbody class="divide-y">${puntajes.map(item => `<tr><td class="p-3 font-semibold">${escaparHtml(item.equipo)}</td><td class="p-3 text-gray-600">${escaparHtml(item.lugar ? `${item.lugar}° lugar` : item.detalle || 'Resultado')}</td><td class="p-3 text-right font-bold text-indigo-700">${Number(item.puntos).toLocaleString('es')}</td>
             <td class="p-3 text-center"><div class="flex justify-center gap-1">
-                <button type="button" onclick="editarPuntajeCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'), decodeURIComponent('${argumentoSeguroJs(item.equipo)}'))" class="rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Editar</button>
+                <button type="button" onclick="editarPuntajeCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'), decodeURIComponent('${argumentoSeguroJs(item.equipo)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 text-xs font-bold text-yellow-900">Editar</button>
                 <button type="button" onclick="eliminarPuntajeCompetencia(decodeURIComponent('${argumentoSeguroJs(actividad.id)}'), decodeURIComponent('${argumentoSeguroJs(item.equipo)}'))" class="rounded-lg bg-rose-100 px-2 py-1 text-xs font-bold text-rose-800">Eliminar</button>
             </div></td></tr>`).join('')}</tbody>
     </table></div>`;
@@ -1229,7 +1238,7 @@ function renderizarDetalleCampeonato(actividad) {
             <div><h3 class="font-bold text-gray-900">${escaparHtml(actividad.nombre)}</h3>
             <p class="mt-1 text-xs text-gray-500">${actividad.tipo === 'futbol' ? 'Fútbol' : 'Vóley'} · ${actividad.modalidad === 'todos_contra_todos' ? 'Todos contra todos' : 'Eliminación directa'} · ${matches.length} partido(s)</p></div>
             <button type="button" onclick="finalizarActividadCompetencia('${argumentoSeguroJs(actividad.id)}')"
-                class="rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900" ${actividad.estado === 'finalizada' ? 'disabled' : ''}>
+                class="rounded-lg bg-yellow-100 px-3 py-2 text-xs font-bold text-yellow-900" ${actividad.estado === 'finalizada' ? 'disabled' : ''}>
                 ${actividad.estado === 'finalizada' ? 'Campeonato finalizado' : 'Cerrar campeonato y asignar puestos'}
             </button>
         </div>
@@ -1246,7 +1255,7 @@ function renderizarDetalleCampeonato(actividad) {
             </div>
             <p class="mb-3 text-[11px] text-gray-500">${actividad.modalidad === 'eliminacion_directa'
         ? 'El calendario crea la primera ronda; registra manualmente las siguientes rondas con los equipos clasificados.'
-        : 'Al finalizar los seis cruces de la fase regular, se crearán automáticamente la final (1.º vs 2.º) y el partido por el tercer puesto (3.º vs 4.º).'}</p>
+        : 'Se programa un cruce por cada pareja de equipos. Al finalizar la fase regular, se crea una final entre los dos primeros; con cuatro o más equipos también se programa el partido por el tercer puesto.'}</p>
             <div class="overflow-x-auto">${renderizarTablaPartidos(actividad, matches)}</div>
             <form id="formPartido" class="mt-4 grid grid-cols-1 gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
                 <input id="partidoId" type="hidden">
@@ -1339,7 +1348,6 @@ function renderizarDetalleCampeonato(actividad) {
             <div id="listaEventos">${renderizarEventos(actividad, eventosCompetenciaGlobal)}</div>
         </section>`);
     } else {
-        document.getElementById('formParticipantesDeportivos').addEventListener('submit', guardarParticipantesCompetencia);
         document.getElementById('btnGenerarFixture').addEventListener('click', generarCalendarioCompetencia);
         document.getElementById('btnNuevoPartido').addEventListener('click', () => limpiarFormularioPartido(actividad));
         document.getElementById('partidoSeleccionar').addEventListener('change', () => cargarPartidoEnFormulario(actividad));
@@ -1459,8 +1467,8 @@ async function generarCalendarioCompetencia() {
     }
 
     const equipos = actividad.equipos || [];
-    if ((actividad.tipo === 'futbol' || actividad.tipo === 'voley') && equipos.length !== 4) {
-        alert('Los campeonatos de fútbol y vóley deben tener exactamente cuatro equipos.');
+    if ((actividad.tipo === 'futbol' || actividad.tipo === 'voley') && equipos.length < 2) {
+        alert('Un campeonato de fútbol o vóley requiere al menos dos equipos asignados.');
         return;
     }
     const sinParticipantes = equiposSinParticipantes(actividad);
@@ -1471,6 +1479,10 @@ async function generarCalendarioCompetencia() {
     const fixtures = [];
     let fase = 'Fase regular';
     if (actividad.modalidad === 'eliminacion_directa') {
+        if ((equipos.length & (equipos.length - 1)) !== 0) {
+            alert('La eliminación directa necesita una cantidad de equipos potencia de dos. Cambia a todos contra todos o ajusta los equipos asignados.');
+            return;
+        }
         let partidosEnRonda = equipos.length / 2;
         let rondas = 0;
         while (partidosEnRonda >= 1) {
@@ -1510,7 +1522,7 @@ function claveCruce(equipoA, equipoB) {
 async function asegurarPartidosDeClasificacion(actividad, partidos) {
     if (actividad.estado !== 'activa' || actividad.tipo === 'juego' ||
         actividad.modalidad !== 'todos_contra_todos' ||
-        (actividad.equipos || []).length !== 4) return false;
+        (actividad.equipos || []).length < 2) return false;
 
     const partidosRegulares = partidos.filter(esFaseRegular);
     const crucesEsperados = new Set();
@@ -1539,7 +1551,7 @@ async function asegurarPartidosDeClasificacion(actividad, partidos) {
             fase: 'Final'
         });
     }
-    if (!fasesExistentes.has('tercer y cuarto lugar')) {
+    if ((actividad.equipos || []).length >= 4 && !fasesExistentes.has('tercer y cuarto lugar')) {
         const posiciones = calcularTablaPosiciones(actividad, partidosRegulares);
         fixtures.push({
             actividad_id: actividad.id,
@@ -1557,8 +1569,8 @@ async function asegurarPartidosDeClasificacion(actividad, partidos) {
         return false;
     }
     await registrarLogAuditoria('Partidos de clasificación creados', 'Competencias',
-        `Generó la final y el partido por el tercer lugar de ${actividad.nombre}.`);
-    mostrarEstadoCompetencias('Fase regular completa: se crearon automáticamente la final y el partido por el tercer lugar.');
+        `Generó los partidos de clasificación de ${actividad.nombre}.`);
+    mostrarEstadoCompetencias('Fase regular completa: se crearon automáticamente los partidos de clasificación.');
     return true;
 }
 
@@ -1763,7 +1775,7 @@ function renderizarEventos(actividad, eventos) {
         <thead class="bg-gray-50 uppercase text-gray-500"><tr><th class="p-2">Evento</th><th class="p-2">Jugador</th><th class="p-2">Equipo</th><th class="p-2">${actividad.tipo === 'futbol' ? 'Minuto' : 'Set'}</th><th class="p-2">Nota</th><th class="p-2">Acciones</th></tr></thead>
         <tbody class="divide-y">${eventos.map(item => `<tr><td class="p-2 font-semibold">${escaparHtml(etiquetas[item.tipo] || item.tipo)}</td><td class="p-2">${escaparHtml(item.nombre_jugador)}</td><td class="p-2">${escaparHtml(item.equipo)}</td><td class="p-2">${item.minuto ?? item.set_numero ?? '—'}</td><td class="p-2">${escaparHtml(item.observacion || '')}</td>
             <td class="p-2"><div class="flex gap-1">
-                <button type="button" onclick="editarEventoCompetencia(decodeURIComponent('${argumentoSeguroJs(item.id)}'))" class="rounded-lg bg-amber-100 px-2 py-1 font-bold text-amber-900">Editar</button>
+                <button type="button" onclick="editarEventoCompetencia(decodeURIComponent('${argumentoSeguroJs(item.id)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 font-bold text-yellow-900">Editar</button>
                 <button type="button" onclick="eliminarEventoCompetencia(decodeURIComponent('${argumentoSeguroJs(item.id)}'))" class="rounded-lg bg-rose-100 px-2 py-1 font-bold text-rose-800">Eliminar</button>
             </div></td></tr>`).join('')}</tbody>
     </table></div>`;
@@ -2084,23 +2096,40 @@ function calcularOrdenFinalCampeonato(actividad, partidos) {
     const final = partidos.find(partido => String(partido.fase).toLocaleLowerCase('es') === 'final');
     const tercerLugar = partidos.find(partido =>
         String(partido.fase).toLocaleLowerCase('es') === 'tercer y cuarto lugar');
-    if (!final || !tercerLugar || final.estado !== 'finalizado' || tercerLugar.estado !== 'finalizado') {
-        throw new Error('Deben estar finalizados la final y el partido por el tercer lugar.');
+    if (!final || final.estado !== 'finalizado') {
+        throw new Error('La final debe estar finalizada.');
     }
     const ganadorFinal = ganadorPartido(final);
-    const ganadorTercerLugar = ganadorPartido(tercerLugar);
-    if (!ganadorFinal || !ganadorTercerLugar) {
-        throw new Error('La final y el partido por el tercer lugar deben tener un ganador.');
+    if (!ganadorFinal) {
+        throw new Error('La final debe tener un ganador.');
     }
     const orden = [
         ganadorFinal,
-        final.equipo_local === ganadorFinal ? final.equipo_visitante : final.equipo_local,
-        ganadorTercerLugar,
-        tercerLugar.equipo_local === ganadorTercerLugar ? tercerLugar.equipo_visitante : tercerLugar.equipo_local
+        final.equipo_local === ganadorFinal ? final.equipo_visitante : final.equipo_local
     ];
-    if (new Set(orden).size !== actividad.equipos.length ||
+    if ((actividad.equipos || []).length >= 4) {
+        if (!tercerLugar || tercerLugar.estado !== 'finalizado') {
+            throw new Error('El partido por el tercer puesto debe estar finalizado.');
+        }
+        const ganadorTercerLugar = ganadorPartido(tercerLugar);
+        if (!ganadorTercerLugar) {
+            throw new Error('El partido por el tercer puesto debe tener un ganador.');
+        }
+        orden.push(
+            ganadorTercerLugar,
+            tercerLugar.equipo_local === ganadorTercerLugar ? tercerLugar.equipo_visitante : tercerLugar.equipo_local
+        );
+    }
+    const clasificados = new Set(orden);
+    posiciones.forEach(({ equipo }) => {
+        if (!clasificados.has(equipo)) {
+            clasificados.add(equipo);
+            orden.push(equipo);
+        }
+    });
+    if (orden.length !== actividad.equipos.length ||
         orden.some(equipo => !actividad.equipos.includes(equipo))) {
-        throw new Error('Los partidos de clasificación no corresponden a los cuatro equipos del campeonato.');
+        throw new Error('Los partidos de clasificación no corresponden a los equipos actuales del campeonato.');
     }
     return orden;
 }
@@ -2140,16 +2169,24 @@ async function finalizarActividadCompetencia(id) {
         if (actividad.modalidad === 'todos_contra_todos') {
             const partidosEsperados = actividad.equipos.length * (actividad.equipos.length - 1) / 2;
             const regulares = partidosCompetenciaGlobal.filter(esFaseRegular);
+            const crucesEsperados = new Set();
+            for (let local = 0; local < actividad.equipos.length; local++) {
+                for (let visitante = local + 1; visitante < actividad.equipos.length; visitante++) {
+                    crucesEsperados.add(claveCruce(actividad.equipos[local], actividad.equipos[visitante]));
+                }
+            }
             const cruces = new Set(regulares.map(partido =>
                 claveCruce(partido.equipo_local, partido.equipo_visitante)));
-            if (actividad.equipos.length !== 4 || regulares.length !== partidosEsperados ||
-                cruces.size !== partidosEsperados) {
-                alert(`El formato requiere cuatro equipos y ${partidosEsperados} partidos de fase regular. Completa todos los cruces antes de finalizar.`);
+            if (regulares.length !== partidosEsperados ||
+                cruces.size !== partidosEsperados ||
+                [...crucesEsperados].some(cruce => !cruces.has(cruce))) {
+                alert(`Completa todos los ${partidosEsperados} cruces de la fase regular antes de finalizar.`);
                 return;
             }
+            const requiereTercerPuesto = actividad.equipos.length >= 4;
             if (!partidosCompetenciaGlobal.some(partido => partido.fase === 'Final') ||
-                !partidosCompetenciaGlobal.some(partido => partido.fase === 'Tercer y cuarto lugar')) {
-                alert('No están creados los partidos de clasificación. Actualiza el campeonato para generarlos automáticamente.');
+                (requiereTercerPuesto && !partidosCompetenciaGlobal.some(partido => partido.fase === 'Tercer y cuarto lugar'))) {
+                alert('No están creados todos los partidos de clasificación. Actualiza el campeonato para generarlos automáticamente.');
                 return;
             }
         }

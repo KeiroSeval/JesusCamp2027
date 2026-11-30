@@ -22,11 +22,18 @@
     <!-- NAVBAR -->
     <nav class="bg-gray-900 text-white p-4 shadow-md sticky top-0 z-50">
         <div class="portal-navbar__inner">
-            <button onclick="regresarInicio()" class="flex items-center space-x-2 text-left focus:outline-none group">
-                <i class="fa-solid fa-campground text-amber-400 text-xl group-hover:scale-110 transition-transform"></i>
-                <span class="font-bold text-lg tracking-wide group-hover:text-amber-400 transition-colors">JESUS CAMP
-                    2027</span>
-            </button>
+            <div class="portal-navbar__brand">
+                <button id="btnTogglePortalSidebar" type="button" onclick="togglePortalSidebar()"
+                    aria-label="Abrir menú de módulos" aria-controls="portalSidebar" aria-expanded="false"
+                    class="hidden rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-white transition hover:bg-gray-700">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <button onclick="regresarInicio()" class="flex min-w-0 items-center space-x-2 text-left focus:outline-none group">
+                    <i class="fa-solid fa-campground text-yellow-400 text-xl group-hover:scale-110 transition-transform"></i>
+                    <span class="font-bold text-lg tracking-wide group-hover:text-yellow-400 transition-colors">JESUS CAMP
+                        2027</span>
+                </button>
+            </div>
 
             <div id="contenedorNavBoton">
                 <a href="admin.html" id="btnNavAdmin"
@@ -34,7 +41,7 @@
                     <i class="fa-solid fa-user-gear mr-1"></i> Panel Admin
                 </a>
                 <button onclick="regresarInicio()" id="btnNavInicio"
-                    class="hidden text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-2 rounded-lg transition shadow">
+                    class="hidden text-xs bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold px-3 py-2 rounded-lg transition shadow">
                     <i class="fa-solid fa-house mr-1"></i> Regresar al Inicio
                 </button>
             </div>
@@ -57,6 +64,9 @@
                 <input type="text" id="inputCI" inputmode="numeric" autocomplete="off" maxlength="24"
                     placeholder="Tu C.I. (ej. 87654321)"
                     class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-lg font-semibold tracking-wider">
+                <input type="password" id="inputPasswordCapitan" autocomplete="current-password" maxlength="128"
+                    placeholder="Contraseña (solo capitanes)"
+                    class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-sm">
                 <button type="submit"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg transition">
                     Ingresar al Portal
@@ -70,7 +80,7 @@
             class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 max-w-md mx-auto">
             <div class="flex items-center gap-4">
                 <div
-                    class="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center text-xl shrink-0">
+                    class="w-14 h-14 bg-yellow-50 text-yellow-600 rounded-full flex items-center justify-center text-xl shrink-0">
                     <i class="fa-solid fa-book-open"></i>
                 </div>
 
@@ -84,7 +94,7 @@
 
             <div class="grid grid-cols-2 gap-3 mt-5">
                 <button onclick="abrirDocumentoReglas()"
-                    class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow">
+                    class="bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow">
                     <i class="fa-solid fa-eye mr-1"></i> Ver documento
                 </button>
 
@@ -105,7 +115,7 @@
             <div class="bg-white rounded-2xl w-full max-w-5xl h-[90vh] shadow-2xl overflow-hidden flex flex-col">
                 <div class="flex justify-between items-center px-4 py-3 border-b">
                     <h3 class="font-bold text-gray-800 text-sm">
-                        <i class="fa-solid fa-book-open text-amber-500 mr-1"></i>
+                        <i class="fa-solid fa-book-open text-yellow-500 mr-1"></i>
                         Reglas y recomendaciones del campamento
                     </h3>
 
@@ -122,22 +132,60 @@
 
         <!-- VISTA DE PERFIL -->
         <div id="secPerfil" class="hidden space-y-6">
+            <section id="seccionSubirFotoPerfil" class="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <img id="fotoPerfilCampamentista" class="hidden h-20 w-20 rounded-full border object-cover" alt="Foto de perfil">
+                    <div class="min-w-0 flex-1">
+                        <h3 class="font-bold text-gray-900">Foto de perfil</h3>
+                        <p class="mt-1 text-xs text-gray-500">Sube una imagen JPG, PNG o WebP de hasta 3 MB.</p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <input id="archivoFotoPerfil" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs">
+                            <button type="button" onclick="subirFotoPerfilCampamentista()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Guardar foto</button>
+                        </div>
+                        <p id="estadoFotoPerfil" class="mt-1 text-xs" role="status"></p>
+                    </div>
+                </div>
+            </section>
 
             <!-- ALERTA DE PERFIL INCOMPLETO -->
             <div id="alertaPerfilIncompleto"
-                class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm">
+                class="hidden bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-xl shadow-sm">
                 <div class="flex items-center gap-3">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-600 text-xl"></i>
+                    <i class="fa-solid fa-triangle-exclamation text-yellow-600 text-xl"></i>
                     <div>
-                        <h4 class="font-bold text-sm text-amber-900">¡Información Incompleta!</h4>
-                        <p class="text-xs text-amber-700">Por favor revisa y completa tus datos personales (teléfono,
+                        <h4 class="font-bold text-sm text-yellow-900">¡Información Incompleta!</h4>
+                        <p class="text-xs text-yellow-700">Por favor revisa y completa tus datos personales (teléfono,
                             fecha de nacimiento, contacto de emergencia, etc.) para formalizar tu registro.</p>
                     </div>
                 </div>
             </div>
 
+            <div id="portalWorkspace" class="portal-workspace sidebar-collapsed">
+                <aside id="portalSidebar" class="portal-sidebar rounded-r-2xl border border-gray-200 bg-white p-3 shadow-xl" aria-label="Módulos del campamentista">
+                    <p class="px-3 pt-1 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-gray-400">Mi campamento</p>
+                    <nav class="portal-sidebar__nav">
+                        <button id="btnTabCarta" type="button" onclick="cambiarPestanaPerfil('carta')" aria-current="page" class="tab-usr-btn portal-sidebar__button">
+                            <i class="fa-solid fa-file-signature"></i><span>Carta de compromiso</span>
+                        </button>
+                        <button id="btnTabDatos" type="button" onclick="cambiarPestanaPerfil('datos')" class="tab-usr-btn portal-sidebar__button">
+                            <i class="fa-solid fa-user-pen"></i><span>Mis datos</span>
+                        </button>
+                        <button id="btnTabPago" type="button" onclick="cambiarPestanaPerfil('pago')" class="tab-usr-btn portal-sidebar__button">
+                            <i class="fa-solid fa-cloud-arrow-up"></i><span>Subir comprobante</span>
+                        </button>
+                        <button id="btnTabHistorial" type="button" onclick="cambiarPestanaPerfil('historial')" class="tab-usr-btn portal-sidebar__button">
+                            <i class="fa-solid fa-receipt"></i><span>Historial de pagos</span>
+                        </button>
+                        <button id="btnTabCapitan" type="button" onclick="cambiarPestanaPerfil('capitan')" class="tab-usr-btn portal-sidebar__button hidden">
+                            <i class="fa-solid fa-people-group"></i><span>Mi equipo y actividades</span>
+                        </button>
+                    </nav>
+                </aside>
+                <button id="portalSidebarBackdrop" type="button" aria-label="Cerrar menú" onclick="togglePortalSidebar()" class="portal-sidebar-backdrop" hidden></button>
+                <div class="portal-workspace-content">
+
             <!-- CARDS FINANZAS -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div id="resumenFinanzasPortal" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div
                     class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                     <div>
@@ -172,26 +220,6 @@
                     </div>
                     <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl"><i class="fa-solid fa-shield"></i></div>
                 </div>
-            </div>
-
-            <!-- NAVEGACIÓN PESTAÑAS PERFIL -->
-            <div class="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
-                <button id="btnTabCarta" onclick="cambiarPestanaPerfil('carta')"
-                    class="tab-usr-btn bg-blue-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow">
-                    <i class="fa-solid fa-file-signature mr-1"></i> Carta de Compromiso
-                </button>
-                <button id="btnTabDatos" onclick="cambiarPestanaPerfil('datos')"
-                    class="tab-usr-btn bg-white text-gray-600 hover:bg-gray-100 font-bold text-xs px-4 py-2.5 rounded-xl transition border border-gray-200">
-                    <i class="fa-solid fa-user mr-1"></i> Datos Personales
-                </button>
-                <button id="btnTabPago" onclick="cambiarPestanaPerfil('pago')"
-                    class="tab-usr-btn bg-white text-gray-600 hover:bg-gray-100 font-bold text-xs px-4 py-2.5 rounded-xl transition border border-gray-200">
-                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Subir Comprobante
-                </button>
-                <button id="btnTabHistorial" onclick="cambiarPestanaPerfil('historial')"
-                    class="tab-usr-btn bg-white text-gray-600 hover:bg-gray-100 font-bold text-xs px-4 py-2.5 rounded-xl transition border border-gray-200">
-                    <i class="fa-solid fa-receipt mr-1"></i> Historial de Cuotas
-                </button>
             </div>
 
             <!-- CARTA DE COMPROMISO -->
@@ -235,21 +263,21 @@
                     </h3>
                     <div class="flex items-center gap-2">
                         <span id="badgeEdicion"
-                            class="hidden text-xs bg-amber-100 text-amber-800 font-bold px-3 py-1 rounded-full border border-amber-300">
+                            class="hidden text-xs bg-yellow-100 text-yellow-800 font-bold px-3 py-1 rounded-full border border-yellow-300">
                             🔒 Edición Bloqueada (Cambio en Revisión)
                         </span>
                         <button id="btnHabilitarEdicion" onclick="habilitarEdicion()"
-                            class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs px-3 py-1.5 rounded-lg border border-amber-300 transition flex items-center gap-1">
+                            class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 font-bold text-xs px-3 py-1.5 rounded-lg border border-yellow-300 transition flex items-center gap-1">
                             <i class="fa-solid fa-pencil"></i> Editar Datos
                         </button>
                     </div>
                 </div>
 
                 <div id="panelCambioPendiente"
-                    class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3" role="status">
+                    class="hidden rounded-xl border border-yellow-300 bg-yellow-50 p-4 space-y-3" role="status">
                     <div>
-                        <h4 class="font-bold text-sm text-amber-900">Modificación en revisión</h4>
-                        <p class="text-xs text-amber-800">No puedes enviar otra solicitud hasta que esta sea aprobada o
+                        <h4 class="font-bold text-sm text-yellow-900">Modificación en revisión</h4>
+                        <p class="text-xs text-yellow-800">No puedes enviar otra solicitud hasta que esta sea aprobada o
                             rechazada. Así quedarían los datos si se aprueba:</p>
                     </div>
                     <div id="listaCambiosPendientes" class="space-y-2"></div>
@@ -346,8 +374,8 @@
                     </div>
 
                     <div id="secMenorEdad"
-                        class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 bg-amber-50/50 p-4 rounded-xl border border-amber-200">
-                        <div class="md:col-span-2 font-bold text-xs text-amber-900 flex items-center gap-1">
+                        class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 bg-yellow-50 p-4 rounded-xl border border-yellow-200">
+                        <div class="md:col-span-2 font-bold text-xs text-yellow-900 flex items-center gap-1">
                             <i class="fa-solid fa-child-reaching"></i> Información de Tutor Legal (Requerido para
                             Menores de Edad)
                         </div>
@@ -366,8 +394,8 @@
 
                     <div id="secBotonGuardar" class="hidden md:col-span-2 pt-2">
                         <button type="button" id="btnSolicitarCambio" onclick="solicitarCambioDatos()"
-                            class="w-full bg-gray-900 hover:bg-black text-white font-black text-sm px-5 py-3 rounded-xl transition shadow-lg border border-amber-400 flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-paper-plane text-amber-400"></i> Enviar Solicitud de Actualización
+                            class="w-full bg-gray-900 hover:bg-black text-white font-black text-sm px-5 py-3 rounded-xl transition shadow-lg border border-yellow-400 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane text-yellow-400"></i> Enviar Solicitud de Actualización
                         </button>
                     </div>
                 </form>
@@ -388,7 +416,7 @@
 
                 <div class="space-y-4 max-w-lg">
                     <div id="msgPagoBloqueado"
-                        class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs font-bold">
+                        class="hidden bg-yellow-50 border border-yellow-300 text-yellow-900 p-3 rounded-xl text-xs font-bold">
                         ⚠️ Tienes un abono pendiente de revisión por el tesorero. Podrás subir otro pago cuando este sea
                         procesado.
                     </div>
@@ -439,7 +467,68 @@
                 </div>
             </div>
 
+            <div id="tabUsrCapitan" class="tab-usr-content hidden">
+                <section id="secPortalCapitan" class="space-y-5">
+                    <div class="rounded-2xl bg-indigo-950 p-5 text-white shadow-lg">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-widest text-indigo-200">Portal de capitán</p>
+                                <h2 id="tituloPortalCapitan" class="mt-1 text-xl font-black">Tu equipo</h2>
+                                <p id="equipoPortalCapitan" class="mt-1 text-sm text-indigo-100"></p>
+                            </div>
+                            <button type="button" onclick="cerrarSesionCapitanPortal()" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Cerrar sesión</button>
+                        </div>
+                    </div>
+                    <form id="formCambiarPasswordCapitan" class="hidden space-y-3 rounded-2xl border border-yellow-300 bg-yellow-50 p-5">
+                        <h3 class="font-bold text-yellow-900">Crea una contraseña nueva para continuar</h3>
+                        <p class="text-xs text-yellow-900">Debe tener al menos 10 caracteres, una letra y un número.</p>
+                        <label for="nuevaPasswordCapitan" class="block text-xs font-bold text-gray-700">Nueva contraseña</label>
+                        <input id="nuevaPasswordCapitan" type="password" required minlength="10" autocomplete="new-password" class="w-full rounded-lg border p-3">
+                        <label for="confirmarPasswordCapitan" class="block text-xs font-bold text-gray-700">Confirmar contraseña</label>
+                        <input id="confirmarPasswordCapitan" type="password" required minlength="10" autocomplete="new-password" class="w-full rounded-lg border p-3">
+                        <button type="submit" class="portal-button-primary rounded-xl px-4 py-2.5 text-sm font-bold">Actualizar contraseña</button>
+                        <p id="estadoPasswordCapitan" class="text-xs" role="status"></p>
+                    </form>
+                    <div id="contenidoPortalCapitan" class="hidden space-y-5">
+                        <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                            <h3 class="font-bold text-gray-900">Mi foto de perfil</h3>
+                            <div class="mt-3 flex flex-wrap items-center gap-3">
+                                <img id="fotoPortalCapitan" class="hidden h-16 w-16 rounded-full border object-cover" alt="Foto de perfil">
+                                <input id="archivoFotoCapitan" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs">
+                                <button type="button" onclick="subirFotoCapitan()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Guardar foto</button>
+                                <p id="estadoFotoCapitan" class="text-xs" role="status"></p>
+                            </div>
+                        </section>
+                        <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                            <h3 class="font-bold text-gray-900">Mi equipo</h3>
+                            <details class="portal-details mt-3 rounded-xl border border-gray-200 bg-gray-50">
+                                <summary id="resumenEquipoCapitan" class="px-4 py-3 text-sm font-bold text-gray-800">Ver integrantes del equipo</summary>
+                                <div class="border-t border-gray-200 p-4">
+                                    <label for="filtroEquipoCapitan" class="text-xs font-bold text-gray-600">Buscar integrantes
+                                        <input id="filtroEquipoCapitan" type="search" oninput="renderizarEquipoCapitan()" placeholder="Nombre o dato visible" class="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 font-normal">
+                                    </label>
+                                </div>
+                                <div id="listaEquipoCapitan" class="grid grid-cols-1 gap-3 border-t border-gray-200 p-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+                            </details>
+                        </section>
+                        <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                            <h3 class="font-bold text-gray-900">Participantes para las actividades</h3>
+                            <p class="mt-1 text-xs text-gray-600">Selecciona al menos un campamentista de tu equipo por actividad para habilitarla.</p>
+                            <div id="listaActividadesCapitan" class="mt-4 space-y-3"></div>
+                        </section>
+                    </div>
+                    <p id="estadoPortalCapitan" class="text-xs" role="status"></p>
+                </section>
+            </div>
+
+                </div>
+            </div>
         </div>
+
+        <section id="secCronogramaPublico" class="hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 class="font-bold text-gray-900"><i class="fa-solid fa-calendar-days mr-2 text-indigo-600"></i>Cronograma</h2>
+            <div id="listaCronogramaPublico" class="mt-4 space-y-2"></div>
+        </section>
 
     </main>
 
@@ -496,6 +585,7 @@
     </div>
 
     <script src="assets/js/portal.js"></script>
+    <script src="assets/js/team-management.js"></script>
 </body>
 
 </html>

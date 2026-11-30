@@ -202,26 +202,66 @@ async function cargarTiposInscripcionPublicos() {
 }
 
 function cambiarPestanaPerfil(tab) {
+    const nombreTab = tab.charAt(0).toUpperCase() + tab.slice(1);
+    const panel = document.getElementById(`tabUsr${nombreTab}`);
+    if (!panel) return;
+    const debeCambiarPassword = !document.getElementById('formCambiarPasswordCapitan').classList.contains('hidden');
+    if (debeCambiarPassword && tab !== 'capitan') return;
+
     document.querySelectorAll('.tab-usr-content').forEach(c => c.classList.add('hidden'));
     document.querySelectorAll('.tab-usr-btn').forEach(b => {
-        b.classList.remove('bg-blue-600', 'text-white', 'shadow');
-        b.classList.add('bg-white', 'text-gray-600');
+        b.removeAttribute('aria-current');
     });
 
-    const btn = document.getElementById(`btnTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
-    if (btn) {
-        btn.classList.remove('bg-white', 'text-gray-600');
-        btn.classList.add('bg-blue-600', 'text-white', 'shadow');
-    }
+    const btn = document.getElementById(`btnTab${nombreTab}`);
+    if (btn) btn.setAttribute('aria-current', 'page');
 
-    document.getElementById(`tabUsr${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove('hidden');
+    panel.classList.remove('hidden');
+    const workspace = document.getElementById('portalWorkspace');
+    if (workspace && window.matchMedia('(max-width: 767px)').matches && !workspace.classList.contains('sidebar-collapsed')) {
+        establecerPortalSidebarVisible(false);
+    }
+}
+
+function establecerPortalSidebarVisible(visible) {
+    const workspace = document.getElementById('portalWorkspace');
+    const main = document.querySelector('.portal-main');
+    const boton = document.getElementById('btnTogglePortalSidebar');
+    const sidebar = document.getElementById('portalSidebar');
+    const backdrop = document.getElementById('portalSidebarBackdrop');
+    if (!workspace || !boton || !sidebar || !backdrop) return;
+
+    const movil = window.matchMedia('(max-width: 767px)').matches;
+    workspace.classList.toggle('sidebar-collapsed', !visible);
+    if (main) main.classList.toggle('portal-main--workspace', visible && !movil);
+    boton.setAttribute('aria-expanded', String(visible));
+    boton.setAttribute('aria-label', visible ? 'Ocultar menú' : 'Abrir menú de módulos');
+    boton.querySelector('i')?.classList.toggle('fa-bars', !visible);
+    boton.querySelector('i')?.classList.toggle('fa-xmark', visible);
+    sidebar.setAttribute('aria-hidden', String(!visible));
+    sidebar.inert = !visible;
+    backdrop.hidden = !visible || !movil;
+}
+
+function togglePortalSidebar() {
+    const boton = document.getElementById('btnTogglePortalSidebar');
+    const visible = boton?.getAttribute('aria-expanded') === 'true';
+    establecerPortalSidebarVisible(!visible);
 }
 
 function regresarInicio() {
+    if (typeof cerrarSesionCapitanPortal === 'function') cerrarSesionCapitanPortal(false);
     usuarioActual = null;
     document.getElementById('inputCI').value = '';
+    document.getElementById('inputPasswordCapitan').value = '';
     document.getElementById('secPerfil').classList.add('hidden');
+    establecerPortalSidebarVisible(false);
+    document.getElementById('btnTogglePortalSidebar').classList.add('hidden');
+    document.getElementById('btnTabCapitan').classList.add('hidden');
+    document.getElementById('seccionSubirFotoPerfil').classList.remove('hidden');
+    cambiarPestanaPerfil('carta');
     document.getElementById('secBusqueda').classList.remove('hidden');
+    document.getElementById('secReglasCampamento').classList.remove('hidden');
     document.getElementById('btnNavAdmin').classList.remove('hidden');
     document.getElementById('btnNavInicio').classList.add('hidden');
 }
@@ -232,6 +272,57 @@ async function buscarCampamentista() {
     if (!/^[a-zA-Z0-9.-]{4,24}$/.test(ciInput)) {
         mensaje.textContent = 'Ingresa un C.I. válido de 4 a 24 caracteres.';
         mensaje.classList.remove('hidden');
+        return;
+    }
+
+    const verificacionCapitan = await db.rpc('jc_capitan_requiere_password', { p_ci: ciInput });
+    if (verificacionCapitan.error) {
+        console.error('Error verificando el acceso de capitán:', verificacionCapitan.error);
+        mensaje.textContent = 'No se pudo verificar el acceso. Confirma que la migración de capitanes esté instalada e inténtalo nuevamente.';
+        mensaje.classList.remove('hidden');
+        return;
+    }
+
+    if (verificacionCapitan.data) {
+        const password = document.getElementById('inputPasswordCapitan').value;
+        if (!password) {
+            mensaje.textContent = 'Este registro es de un capitán. Ingresa tu contraseña para continuar.';
+            mensaje.classList.remove('hidden');
+            document.getElementById('inputPasswordCapitan').focus();
+            return;
+        }
+        const acceso = await db.rpc('jc_capitan_login', {
+            p_ci: ciInput,
+            p_password: password
+        });
+        if (acceso.error || !acceso.data?.token) {
+            if (acceso.error) console.error('Error validando el acceso de capitán:', acceso.error);
+            mensaje.textContent = acceso.data?.error || acceso.error?.message || 'No se pudo iniciar sesión como capitán.';
+            mensaje.classList.remove('hidden');
+            return;
+        }
+        const { data: inscrito, error } = await db
+            .from('inscritos')
+            .select('*, tipos_inscripcion(*)')
+            .eq('id', acceso.data.inscrito_id)
+            .maybeSingle();
+        if (error || !inscrito) {
+            console.error('Error cargando el perfil del capitán:', error);
+            mensaje.textContent = 'Se validó la cuenta, pero no se pudo cargar el perfil. Inténtalo nuevamente o contacta a administración.';
+            mensaje.classList.remove('hidden');
+            await db.rpc('jc_capitan_cerrar_sesion', { p_token: acceso.data.token });
+            return;
+        }
+
+        mensaje.classList.add('hidden');
+        document.getElementById('secReglasCampamento').classList.add('hidden');
+        document.getElementById('seccionSubirFotoPerfil').classList.add('hidden');
+        document.getElementById('btnTabCapitan').classList.remove('hidden');
+        usuarioActual = inscrito;
+        await cargarTiposInscripcionPublicos();
+        await cargarPerfil();
+        await inicializarPortalCapitan(acceso.data, ciInput);
+        cambiarPestanaPerfil('capitan');
         return;
     }
 
@@ -256,13 +347,17 @@ async function buscarCampamentista() {
     }
 
     mensaje.classList.add('hidden');
+    document.getElementById('seccionSubirFotoPerfil').classList.remove('hidden');
     usuarioActual = inscrito;
-    cargarPerfil();
+    await cargarPerfil();
 }
 
 async function cargarPerfil() {
     document.getElementById('secBusqueda').classList.add('hidden');
     document.getElementById('secPerfil').classList.remove('hidden');
+    const movil = window.matchMedia('(max-width: 767px)').matches;
+    document.getElementById('btnTogglePortalSidebar').classList.remove('hidden');
+    establecerPortalSidebarVisible(!movil);
 
     document.getElementById('btnNavAdmin').classList.add('hidden');
     document.getElementById('btnNavInicio').classList.remove('hidden');
@@ -276,6 +371,9 @@ async function cargarPerfil() {
     }
 
     document.getElementById('usrNombre').value = usuarioActual.nombre_completo || '';
+    const fotoPerfil = document.getElementById('fotoPerfilCampamentista');
+    fotoPerfil.src = urlArchivoSegura(usuarioActual.foto_perfil_url) || '';
+    fotoPerfil.classList.toggle('hidden', !fotoPerfil.src);
     document.getElementById('usrTelefono').value = usuarioActual.telefono || '';
     document.getElementById('usrFechaNac').value = usuarioActual.fecha_nacimiento
         ? formatearFechaLatina(usuarioActual.fecha_nacimiento)
@@ -318,7 +416,7 @@ async function cargarPerfil() {
     const descAlerta = document.getElementById('descAlertaCarta');
     const txtEstado = document.getElementById('txtEstadoCarta');
 
-    contAlerta.classList.remove('hidden', 'bg-amber-50', 'border-amber-500', 'bg-blue-50', 'border-blue-500', 'bg-green-50', 'border-green-500', 'bg-red-50', 'border-red-500');
+    contAlerta.classList.remove('hidden', 'bg-yellow-50', 'border-yellow-500', 'bg-blue-50', 'border-blue-500', 'bg-green-50', 'border-green-500', 'bg-red-50', 'border-red-500');
 
     const estado = usuarioActual.estado_carta || (usuarioActual.carta_compromiso_url ? 'En Revisión' : 'Pendiente');
 
@@ -353,11 +451,11 @@ async function cargarPerfil() {
         txtEstado.innerHTML = `<span class="text-red-600 flex items-center gap-1"><i class="fa-solid fa-circle-xmark"></i> Documento Rechazado. Sube una nueva foto.</span>`;
         document.getElementById('btnSubirCarta').disabled = false;
     } else {
-        contAlerta.classList.add('bg-amber-50', 'border-amber-500');
-        iconoAlerta.className = 'fa-solid fa-file-contract text-amber-600 text-2xl';
-        tituloAlerta.className = 'font-bold text-sm text-amber-900';
+        contAlerta.classList.add('bg-yellow-50', 'border-yellow-500');
+        iconoAlerta.className = 'fa-solid fa-file-contract text-yellow-600 text-2xl';
+        tituloAlerta.className = 'font-bold text-sm text-yellow-900';
         tituloAlerta.innerText = 'Carta de Compromiso Requerida';
-        descAlerta.className = 'text-xs text-amber-700';
+        descAlerta.className = 'text-xs text-yellow-700';
         descAlerta.innerText = 'Para completar tu inscripción debes adjuntar tu carta firmada.';
         txtEstado.innerHTML = `<span class="text-red-500 flex items-center gap-1"><i class="fa-solid fa-circle-xmark"></i> Carta no adjuntada.</span>`;
         document.getElementById('btnSubirCarta').disabled = false;
@@ -375,7 +473,7 @@ async function cargarPerfil() {
         if (p.estado === 'Aprobado') totalAprobado += Number(p.monto);
         if (p.estado === 'Pendiente') tienePagoPendiente = true;
 
-        let colorEstado = p.estado === 'Aprobado' ? 'bg-green-100 text-green-700' : (p.estado === 'Pendiente' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700');
+        let colorEstado = p.estado === 'Aprobado' ? 'bg-green-100 text-green-700' : (p.estado === 'Pendiente' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700');
         const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
         tbody.innerHTML += `
   <tr>
@@ -464,7 +562,7 @@ function mostrarCambiosPendientes(edicion) {
         };
 
         const fila = document.createElement('div');
-        fila.className = 'rounded-lg border border-amber-200 bg-white p-3';
+        fila.className = 'rounded-lg border border-yellow-200 bg-white p-3';
         const titulo = document.createElement('p');
         titulo.className = 'text-xs font-bold text-gray-700 mb-2';
         titulo.textContent = etiqueta;
@@ -475,7 +573,7 @@ function mostrarCambiosPendientes(edicion) {
         valorActual.className = 'text-gray-500';
         valorActual.textContent = `Actual: ${mostrarValor(actual)}`;
         const valorPropuesto = document.createElement('p');
-        valorPropuesto.className = 'font-bold text-amber-800 bg-amber-100 rounded px-2 py-1';
+        valorPropuesto.className = 'font-bold text-yellow-800 bg-yellow-100 rounded px-2 py-1';
         valorPropuesto.textContent = `Si se aprueba: ${mostrarValor(propuesto)}`;
 
         valores.append(valorActual, valorPropuesto);
@@ -485,7 +583,7 @@ function mostrarCambiosPendientes(edicion) {
 
     if (!lista.childElementCount) {
         const mensaje = document.createElement('p');
-        mensaje.className = 'text-xs text-amber-800';
+        mensaje.className = 'text-xs text-yellow-800';
         mensaje.textContent = 'La solicitud no contiene cambios visibles en estos datos.';
         lista.append(mensaje);
     }
@@ -496,7 +594,7 @@ function deshabilitarFormularioPerfil() {
     document.querySelectorAll('.usr-input').forEach(i => {
         i.disabled = true;
         i.classList.add('bg-gray-50');
-        i.classList.remove('bg-white', 'border-amber-400');
+        i.classList.remove('bg-white', 'border-yellow-400');
     });
     document.getElementById('secBotonGuardar').classList.add('hidden');
 }
@@ -505,7 +603,7 @@ function habilitarEdicion() {
     document.querySelectorAll('.usr-input').forEach(i => {
         i.disabled = false;
         i.classList.remove('bg-gray-50');
-        i.classList.add('bg-white', 'border-amber-400');
+        i.classList.add('bg-white', 'border-yellow-400');
     });
     document.getElementById('secBotonGuardar').classList.remove('hidden');
 }
@@ -672,7 +770,7 @@ async function verQrPagoModal() {
         btnDesc.rel = 'noopener noreferrer';
         btnDesc.classList.remove('hidden');
     } else {
-        cont.innerHTML = `<p class="text-xs text-amber-700 font-semibold p-4">No se ha subido ningún código QR aún. Por favor consulta con un encargado.</p>`;
+        cont.innerHTML = `<p class="text-xs text-yellow-700 font-semibold p-4">No se ha subido ningún código QR aún. Por favor consulta con un encargado.</p>`;
         btnDesc.classList.add('hidden');
     }
 }
@@ -731,7 +829,7 @@ async function cargarDocumentoReglasPublico() {
         btnDescargar.dataset.documentoUrl = urlSegura;
     } else {
         estado.textContent = 'Aún no hay un documento disponible.';
-        estado.className = 'text-xs text-amber-700 text-center mt-3 font-semibold';
+        estado.className = 'text-xs text-yellow-700 text-center mt-3 font-semibold';
 
         btnDescargar.href = '#';
         btnDescargar.setAttribute('aria-disabled', 'true');

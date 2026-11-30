@@ -30,12 +30,12 @@
                     <i id="iconToggleSidebar" class="fa-solid fa-xmark"></i>
                 </button>
                 <span class="font-bold text-lg tracking-wide flex items-center gap-2">
-                    <i class="fa-solid fa-shield-halved text-amber-400"></i> ADMIN JC2027
+                    <i class="fa-solid fa-shield-halved text-yellow-400"></i> ADMIN JC2027
                 </span>
             </div>
             <div class="admin-navbar__actions flex items-center gap-3">
                 <button id="btnPerfilAdmin" aria-label="Mi perfil" onclick="abrirModalPerfilAdmin()"
-                    class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-amber-400 font-bold px-3 py-1.5 rounded-lg border border-gray-700 transition flex items-center gap-1">
+                    class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-yellow-400 font-bold px-3 py-1.5 rounded-lg border border-gray-700 transition flex items-center gap-1">
                     <i class="fa-solid fa-user-gear"></i> <span id="txtAdminInfo">Mi Perfil</span>
                 </button>
                 <button id="btnCerrarSesion" onclick="cerrarSesion()"
@@ -54,7 +54,7 @@
     <section id="secLogin" class="max-w-md mx-auto mt-16 p-6 bg-white rounded-2xl shadow-xl border border-gray-200">
         <div class="text-center mb-6">
             <div
-                class="w-16 h-16 bg-gray-900 text-amber-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl shadow-lg">
+                class="w-16 h-16 bg-gray-900 text-yellow-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl shadow-lg">
                 <i class="fa-solid fa-lock"></i>
             </div>
             <h2 class="text-xl font-bold text-gray-900">Acceso Administrativo</h2>
@@ -75,7 +75,7 @@
             </div>
             <button type="submit"
                 class="w-full bg-gray-900 hover:bg-black text-white font-extrabold py-3 rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2">
-                <i class="fa-solid fa-right-to-bracket text-amber-400"></i> Ingresar al Panel
+                <i class="fa-solid fa-right-to-bracket text-yellow-400"></i> Ingresar al Panel
             </button>
         </form>
     </section>
@@ -172,6 +172,21 @@
                         <i class="fa-solid fa-book-open mr-1"></i>
                         <span class="tab-label">Reglas y recomendaciones</span>
                     </button>
+                    <button id="navCapitanes" title="Capitanes de equipo" aria-label="Capitanes de equipo"
+                        onclick="cambiarPestana('capitanes')"
+                        class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
+                        <i class="fa-solid fa-user-tie mr-1"></i><span class="tab-label">Capitanes</span>
+                    </button>
+                    <button id="navParticipantes" title="Participantes por actividad" aria-label="Participantes por actividad"
+                        onclick="cambiarPestana('participantes')"
+                        class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
+                        <i class="fa-solid fa-list-check mr-1"></i><span class="tab-label">Participantes</span>
+                    </button>
+                    <button id="navCronograma" title="Cronograma" aria-label="Cronograma"
+                        onclick="cambiarPestana('cronograma')"
+                        class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
+                        <i class="fa-solid fa-calendar-days mr-1"></i><span class="tab-label">Cronograma</span>
+                    </button>
                 </nav>
             </aside>
             <button id="adminSidebarBackdrop" type="button" aria-label="Cerrar menú"
@@ -233,9 +248,9 @@
                             <h3 class="text-2xl font-black text-red-600 mt-1" id="stEgresos">Bs 0</h3>
                         </div>
                         <div id="cardBalanceNeto"
-                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-amber-500 bg-amber-50/30">
-                            <p class="text-xs font-bold text-amber-800 uppercase">Balance Neto</p>
-                            <h3 class="text-2xl font-black text-amber-600 mt-1" id="stBalance">Bs 0</h3>
+                            class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm border-l-4 border-yellow-500 bg-yellow-50">
+                            <p class="text-xs font-bold text-yellow-800 uppercase">Balance Neto</p>
+                            <h3 class="text-2xl font-black text-yellow-600 mt-1" id="stBalance">Bs 0</h3>
                         </div>
                     </div>
                 </div>
@@ -250,7 +265,7 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
                             <h3 class="font-bold text-gray-800 text-base mb-4 flex items-center gap-2">
-                                <i class="fa-solid fa-receipt text-amber-500"></i> Comprobantes Pendientes
+                                <i class="fa-solid fa-receipt text-yellow-500"></i> Comprobantes Pendientes
                             </h3>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left text-xs text-gray-600">
@@ -357,7 +372,7 @@
 
                         <div class="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2">
                             <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                                <span class="text-xs font-mono text-amber-400 font-bold flex items-center gap-2">
+                                <span class="text-xs font-mono text-yellow-400 font-bold flex items-center gap-2">
                                     <i class="fa-solid fa-terminal"></i> Script SQL para Supabase Editor
                                 </span>
                                 <button onclick="copiarScriptSql()"
@@ -379,7 +394,7 @@
                                 <i class="fa-solid fa-users text-green-600"></i> Directorio de Campamentistas y Staff
                             </h3>
                             <div class="flex flex-wrap gap-2 w-full md:w-auto">
-                                <div class="relative flex-1 md:w-64">
+                                <div id="contenedorBuscarInscrito" class="relative flex-1 md:w-64">
                                     <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
                                         <i class="fa-solid fa-magnifying-glass text-xs"></i>
                                     </span>
@@ -388,11 +403,11 @@
                                         class="pl-8 pr-3 py-1.5 border border-gray-300 rounded-xl text-xs w-full outline-none focus:ring-2 focus:ring-green-600">
                                 </div>
 
-                                <button onclick="toggleFormulario('panelConfigColumnas')"
+                                <button id="btnConfigColumnasInscritos" onclick="toggleFormulario('panelConfigColumnas')"
                                     class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-xl border transition flex items-center gap-1">
                                     <i class="fa-solid fa-sliders"></i> Columnas
                                 </button>
-                                <button onclick="toggleFormulario('formContenedorCampamentista')"
+                                <button id="btnInscribirCampamentista" onclick="toggleFormulario('formContenedorCampamentista')"
                                     class="bg-green-600 hover:bg-green-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow flex items-center gap-1">
                                     <i class="fa-solid fa-plus"></i> Inscribir
                                 </button>
@@ -418,6 +433,9 @@
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                                <label class="flex items-center gap-1"><input type="checkbox" id="col_foto"
+                                        data-columna-inscritos onchange="actualizarColumnasInscritos()">
+                                    Foto de perfil</label>
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_ci"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     C.I.</label>
@@ -500,6 +518,15 @@
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
                                         <div>
+                                            <label for="newGenero" class="text-xs font-bold text-gray-600">Género</label>
+                                            <select id="newGenero" class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                                                <option value="">-- Seleccionar --</option>
+                                                <option value="varon">Varón</option>
+                                                <option value="mujer">Mujer</option>
+                                                <option value="otro">Otro / Prefiero no decir</option>
+                                            </select>
+                                        </div>
+                                        <div>
                                             <label for="newFechaNac" class="text-xs font-bold text-gray-600">Fecha de
                                                 nacimiento (dd/mm/yyyy)</label>
                                             <input type="text" id="newFechaNac" placeholder="dd/mm/yyyy"
@@ -562,11 +589,11 @@
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white font-bold text-indigo-900"></select>
                                         </div>
                                         <div id="newDivPrecioManual" class="hidden">
-                                            <label for="newPrecioManual" class="text-xs font-bold text-amber-800">Precio
+                                            <label for="newPrecioManual" class="text-xs font-bold text-yellow-800">Precio
                                                 personalizado (Bs)</label>
                                             <input type="number" id="newPrecioManual" min="0" step="0.01"
                                                 inputmode="decimal"
-                                                class="w-full mt-1 p-2.5 border border-amber-300 rounded-lg text-sm bg-amber-50 font-bold">
+                                                class="w-full mt-1 p-2.5 border border-yellow-300 rounded-lg text-sm bg-yellow-50 font-bold">
                                         </div>
                                         <div>
                                             <label for="newEquipo"
@@ -592,7 +619,7 @@
                                             </label>
                                         </div>
                                         <div id="newSecTutor"
-                                            class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 bg-amber-50/50 p-3 rounded-lg border border-amber-200">
+                                            class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 bg-yellow-50 p-3 rounded-lg border border-yellow-200">
                                             <div>
                                                 <label for="newTutorNombre"
                                                     class="text-xs font-bold text-gray-600">Nombre del tutor
@@ -672,7 +699,7 @@
                             </form>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <div id="seccionTablaInscritos" class="overflow-x-auto">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead id="theadInscritos" class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                 </thead>
@@ -751,7 +778,7 @@
 
                 <!-- INGRESOS Y CONFIGURACIÓN QR -->
                 <div id="tabIngresos" class="tab-content hidden space-y-6">
-                    <div
+                    <div id="seccionQrIngresos"
                         class="bg-indigo-50 p-4 rounded-2xl border border-indigo-200 flex flex-col sm:flex-row items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <div
@@ -778,7 +805,7 @@
                     <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-4">
                         <div class="flex justify-between items-center border-b pb-3">
                             <h3 class="font-bold text-gray-800 text-base">Historial de Ingresos Confirmados</h3>
-                            <button onclick="prepararCrearCobroDirecto()"
+                            <button id="btnRegistrarCobroDirecto" onclick="prepararCrearCobroDirecto()"
                                 class="bg-green-600 hover:bg-green-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow flex items-center gap-1">
                                 <i class="fa-solid fa-cash-register"></i> + Registrar Cobro Directo
                             </button>
@@ -831,7 +858,7 @@
                             </form>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <div id="tablaHistorialIngresos" class="overflow-x-auto">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -853,7 +880,7 @@
                     <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-gray-800 text-base">Registro de Egresos</h3>
-                            <button onclick="prepararCrearEgreso()"
+                            <button id="btnRegistrarEgreso" onclick="prepararCrearEgreso()"
                                 class="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow flex items-center gap-1">
                                 <i class="fa-solid fa-plus"></i> Registrar Egreso
                             </button>
@@ -886,7 +913,7 @@
                             </form>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <div id="tablaEgresos" class="overflow-x-auto">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -956,7 +983,7 @@
                                     </select>
                                 </div>
                                 <label id="repFiltroDeudores"
-                                    class="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5 self-end">
+                                    class="flex items-center gap-2 text-xs font-semibold text-yellow-900 bg-yellow-50 border border-yellow-200 rounded-xl p-2.5 self-end">
                                     <input type="checkbox" id="repSoloDeudores" class="rounded">
                                     Solo personas con saldo pendiente
                                 </label>
@@ -971,7 +998,7 @@
                                     <input type="text" id="txtNombrePlantilla" placeholder="Nombre de plantilla"
                                         class="p-2 border rounded-xl text-xs w-full sm:w-48">
                                     <button onclick="guardarPlantillaReporte()"
-                                        class="bg-slate-800 hover:bg-slate-900 text-amber-400 font-bold px-4 py-2 rounded-xl text-xs transition whitespace-nowrap">
+                                        class="bg-slate-800 hover:bg-slate-900 text-yellow-400 font-bold px-4 py-2 rounded-xl text-xs transition whitespace-nowrap">
                                         <i class="fa-solid fa-bookmark mr-1"></i> Guardar configuración
                                     </button>
                                 </div>
@@ -1086,7 +1113,13 @@
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permIngresosVer"> Ver Ingresos</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permIngresosCrear"> Registrar Ingresos</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permIngresosEditar"> Editar Ingresos</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permIngresosEliminar"> Eliminar Ingresos</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permIngresosConfig"> Configurar QR de pago</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permEgresosVer"> Ver Egresos</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
@@ -1101,6 +1134,22 @@
                                             id="permReportesCrear"> Crear Reportes</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permCompetencias"> Gestionar juegos y campeonatos</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permParticipantes"> Ver y editar listas de participantes</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCapitanes"> Gestionar capitanes y listas de equipo</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCapitanesConfig"> Configurar datos visibles para capitanes (incluye sensibles)</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCampos"> Gestionar campos de inscripción</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permAuditoria"> Consultar auditoría</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCronogramaVer"> Ver cronograma</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCronogramaEditar"> Editar cronograma</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permCronogramaConfig"> Configurar visibilidad y editores del cronograma</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permUsuarios"> Mod. Administradores</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
@@ -1170,7 +1219,7 @@
                         <div class="flex justify-between items-center mb-5">
                             <div>
                                 <h3 class="font-bold text-gray-800 text-base">
-                                    <i class="fa-solid fa-book-open text-amber-500 mr-2"></i>
+                                    <i class="fa-solid fa-book-open text-yellow-500 mr-2"></i>
                                     Reglas y recomendaciones
                                 </h3>
                                 <p class="text-xs text-gray-500 mt-1">
@@ -1191,10 +1240,10 @@
                                 </label>
 
                                 <input type="file" id="archivoReglasCampamento" accept="application/pdf"
-                                    class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                                    class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100">
 
                                 <button onclick="subirDocumentoReglas()"
-                                    class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-3 rounded-xl text-sm transition shadow">
+                                    class="w-full bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold py-3 rounded-xl text-sm transition shadow">
                                     <i class="fa-solid fa-upload mr-1"></i>
                                     Subir o reemplazar documento
                                 </button>
@@ -1232,12 +1281,137 @@
                     </div>
                 </div>
 
+                <div id="tabCapitanes" class="tab-content hidden space-y-6">
+                    <section id="seccionConfigDatosCapitan" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-eye mr-2 text-indigo-600"></i>Información visible para capitanes</h3>
+                        <p class="mt-1 text-xs text-gray-600">El nombre siempre es visible. Puedes elegir cualquier campo del registro. Los campos sensibles están ocultos por defecto; compartirlos permite que todos los capitanes del equipo los consulten.</p>
+                        <div id="camposVisiblesCapitan" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+                        <button type="button" onclick="guardarCamposCapitan()" class="mt-4 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800">Guardar configuración</button>
+                        <p id="estadoConfigCamposCapitan" class="mt-2 text-xs" role="status"></p>
+                    </section>
+                    <section id="seccionGestionCapitanes" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900">Asignación de capitanes</h3>
+                                <p class="mt-1 text-xs text-gray-500">Solo un varón y una mujer por equipo. La contraseña inicial es el carnet y se cambia en el primer ingreso.</p>
+                            </div>
+                            <button type="button" onclick="cargarCapitanesAdmin()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar</button>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <label class="text-xs font-bold text-gray-600">Buscar por nombre
+                                <input id="filtroNombreCapitan" type="search" oninput="filtrarCapitanesAdmin()" placeholder="Nombre del campamentista" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                            </label>
+                            <label class="text-xs font-bold text-gray-600">Género
+                                <select id="filtroGeneroCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
+                                    <option value="">Todos</option>
+                                    <option value="varon">Varón</option>
+                                    <option value="mujer">Mujer</option>
+                                    <option value="sin_registrar">Sin registrar / no válido</option>
+                                </select>
+                            </label>
+                            <label class="text-xs font-bold text-gray-600">Habilitación
+                                <select id="filtroHabilitadoCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
+                                    <option value="">Todos</option>
+                                    <option value="si">Cumplen requisitos</option>
+                                    <option value="no">No cumplen / cupo ocupado</option>
+                                </select>
+                            </label>
+                        </div>
+                        <p id="estadoCapitanesAdmin" class="mt-3 text-xs" role="status"></p>
+                        <div id="listaCapitanesAdmin" class="mt-3 space-y-2"></div>
+                    </section>
+                </div>
+
+                <div id="tabParticipantes" class="tab-content hidden space-y-6">
+                    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-people-group mr-2 text-indigo-600"></i>Participantes inscritos por actividad</h3>
+                        <p class="mt-1 text-xs text-gray-500">Cada equipo debe tener al menos una persona en cada actividad. Los capitanes administran su lista; aquí puedes revisarla y editarla.</p>
+                        <div class="mt-4 flex flex-wrap items-end gap-3">
+                            <label class="min-w-[14rem] flex-1 text-xs font-bold text-gray-600">Actividad
+                                <select id="adminActividadRoster" onchange="renderizarRosterAdmin()" class="mt-1 w-full rounded-lg border p-2.5"></select>
+                            </label>
+                            <label class="min-w-[12rem] flex-1 text-xs font-bold text-gray-600">Equipo
+                                <select id="adminEquipoRoster" onchange="renderizarRosterAdmin()" class="mt-1 w-full rounded-lg border p-2.5"></select>
+                            </label>
+                            <button type="button" onclick="cargarRosterAdmin()" class="rounded-lg bg-gray-100 px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar listas</button>
+                        </div>
+                        <p id="estadoRosterAdmin" class="mt-3 text-xs" role="status"></p>
+                        <details id="adminListaRosterDetails" class="portal-details mt-4 rounded-xl border border-gray-200 bg-gray-50">
+                            <summary id="adminListaRosterSummary" class="px-4 py-3 text-xs font-bold text-gray-800">Ver campamentistas del equipo seleccionado</summary>
+                            <div id="listaRosterAdmin" class="grid grid-cols-1 gap-2 border-t border-gray-200 p-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+                        </details>
+                        <button type="button" onclick="guardarRosterAdmin()" class="mt-4 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">Guardar participantes</button>
+                        <h4 class="mt-8 border-t pt-4 text-sm font-bold text-gray-800">Estado de todas las actividades</h4>
+                        <div id="resumenRosterAdmin" class="mt-3 space-y-2"></div>
+                        <section class="mt-8 rounded-xl border border-rose-200 bg-rose-50/40 p-4">
+                            <h4 class="font-bold text-gray-900"><i class="fa-solid fa-scale-balanced mr-2 text-rose-600"></i>Control diario de participación</h4>
+                            <p class="mt-1 text-xs text-gray-600">Se consideran participantes quienes aparecen en al menos una lista de ese día. Selecciona a quienes no participaron en ninguna actividad para registrar manualmente el descuento.</p>
+                            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label class="text-xs font-bold text-gray-600">Día
+                                    <select id="adminFechaSancion" onchange="cargarSancionesDiariasAdmin()" class="mt-1 w-full rounded-lg border p-2.5"></select>
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Descuento por persona
+                                    <input id="puntosSancionDiaria" type="number" min="0" step="0.5" value="5" class="mt-1 w-full rounded-lg border p-2.5">
+                                </label>
+                            </div>
+                            <p id="estadoSancionesDiarias" class="mt-3 text-xs" role="status"></p>
+                            <div id="listaAusenciasDiarias" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+                            <button type="button" onclick="guardarSancionesDiariasAdmin()" class="mt-4 rounded-xl bg-rose-700 px-4 py-2.5 text-xs font-bold text-white">Guardar sanciones del día</button>
+                            <h5 class="mt-6 border-t pt-4 text-xs font-bold text-gray-800">Sanciones registradas para el día</h5>
+                            <div id="listaSancionesDiariasAdmin" class="mt-3 space-y-2"></div>
+                        </section>
+                    </section>
+                </div>
+
+                <div id="tabCronograma" class="tab-content hidden space-y-6">
+                    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-calendar-days mr-2 text-indigo-600"></i>Cronograma del campamento</h3>
+                                <p class="mt-1 text-xs text-gray-500">Los administradores seleccionados y SuperAdmin pueden editarlo; los demás solo lo consultan.</p>
+                            </div>
+                            <label class="flex items-center gap-2 text-xs font-bold text-gray-700">
+                                <input id="cronogramaVisiblePortal" type="checkbox" onchange="guardarVisibilidadCronograma()">
+                                Mostrar en el portal de campamentistas
+                            </label>
+                        </div>
+                        <div id="selectorEditoresCronograma" class="mt-4 hidden rounded-xl border bg-gray-50 p-4">
+                            <h4 class="text-xs font-bold text-gray-700">Administradores autorizados para editar</h4>
+                            <div id="listaEditoresCronograma" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+                            <button type="button" onclick="guardarEditoresCronograma()" class="mt-3 rounded-lg bg-gray-900 px-3 py-2 text-xs font-bold text-white">Guardar editores</button>
+                        </div>
+                        <form id="formCronograma" class="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
+                            <input id="cronogramaId" type="hidden">
+                            <label for="cronogramaTitulo" class="text-xs font-bold text-gray-600">Actividad *</label>
+                            <input id="cronogramaTitulo" required maxlength="120" class="rounded-lg border p-2.5 text-sm" placeholder="Ej. Apertura">
+                            <label for="cronogramaFecha" class="text-xs font-bold text-gray-600">Fecha *</label>
+                            <input id="cronogramaFecha" type="date" required class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaHoraInicio" class="text-xs font-bold text-gray-600">Hora de inicio</label>
+                            <input id="cronogramaHoraInicio" type="time" class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaHoraFin" class="text-xs font-bold text-gray-600">Hora de término</label>
+                            <input id="cronogramaHoraFin" type="time" class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaUbicacion" class="text-xs font-bold text-gray-600">Lugar</label>
+                            <input id="cronogramaUbicacion" maxlength="120" class="rounded-lg border p-2.5 text-sm" placeholder="Lugar">
+                            <label for="cronogramaOrden" class="text-xs font-bold text-gray-600">Orden</label>
+                            <input id="cronogramaOrden" type="number" value="0" class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaDescripcion" class="text-xs font-bold text-gray-600 sm:col-span-2">Descripción</label>
+                            <textarea id="cronogramaDescripcion" maxlength="500" rows="2" class="rounded-lg border p-2.5 text-sm sm:col-span-2"></textarea>
+                            <div class="flex gap-2 sm:col-span-2">
+                                <button id="btnGuardarCronograma" type="submit" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">Guardar actividad</button>
+                                <button type="button" onclick="limpiarFormularioCronograma()" class="rounded-xl bg-gray-200 px-4 py-2.5 text-xs font-bold text-gray-700">Limpiar</button>
+                            </div>
+                        </form>
+                        <p id="estadoCronogramaAdmin" class="mt-3 text-xs" role="status"></p>
+                        <div id="listaCronogramaAdmin" class="mt-4 space-y-2"></div>
+                    </section>
+                </div>
+
                 <div id="tabCompetencias" class="tab-content hidden space-y-6">
                     <p id="estadoCompetencias" class="text-xs font-semibold text-indigo-900" role="status"></p>
                     <section id="seccionPuntajeGeneral" data-competencia-vista="actividades" class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
                         <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-ranking-star mr-2 text-amber-500"></i>Puntaje general por equipo</h3>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-ranking-star mr-2 text-yellow-500"></i>Puntaje general por equipo</h3>
                                 <p class="mt-1 text-xs text-gray-500">Cada fila muestra el puntaje de una actividad, los premios y las sanciones; el total acumulado aparece encima de cada equipo.</p>
                             </div>
                             <button type="button" id="btnPuntajeGeneral" onclick="cargarTablaPuntajeGeneral()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold">
@@ -1298,9 +1472,9 @@
                             <h4 class="mb-2 text-sm font-bold text-gray-800">Historial de sanciones</h4>
                             <div id="listaSancionesDisciplina"><p class="text-xs text-gray-500">Cargando sanciones...</p></div>
                         </div>
-                        <section class="mt-6 border-t border-amber-200 pt-5">
+                        <section class="mt-6 border-t border-yellow-200 pt-5">
                             <div class="mb-4">
-                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-award mr-2 text-amber-500"></i>Premios otorgados</h3>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-award mr-2 text-yellow-500"></i>Premios otorgados</h3>
                                 <p class="mt-1 text-xs text-gray-500">Registra reconocimientos y puntos adicionales para un equipo. Los premios se suman al puntaje general.</p>
                             </div>
                             <form id="formPremioCompetencia" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1318,7 +1492,7 @@
                                     <input id="premioDetalle" maxlength="250" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
                                 </label>
                                 <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-                                    <button id="btnGuardarPremio" type="submit" class="rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-white">Registrar premio</button>
+                                    <button id="btnGuardarPremio" type="submit" class="rounded-xl bg-yellow-800 px-4 py-3 text-sm font-bold text-white hover:bg-yellow-900">Registrar premio</button>
                                     <button id="btnCancelarEdicionPremio" type="button" onclick="cancelarEdicionPremio()" class="hidden rounded-xl bg-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Cancelar edición</button>
                                 </div>
                             </form>
@@ -1366,8 +1540,8 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="competenciaFecha" class="mb-1 block text-xs font-bold text-gray-600">Fecha de inicio</label>
-                                <input id="competenciaFecha" type="date" class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                <label for="competenciaFecha" class="mb-1 block text-xs font-bold text-gray-600">Fecha de realización *</label>
+                                <input id="competenciaFecha" type="date" required class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
                             </div>
                             <div id="contenedorPuntosPartido" class="grid grid-cols-3 gap-2">
                                 <label class="text-xs font-bold text-gray-600">Puntos por victoria
@@ -1405,11 +1579,16 @@
                                 </label>
                             </div>
                             <div class="md:col-span-2 xl:col-span-3">
-                                <span id="etiquetaEquiposCompetencia" class="mb-1 block text-xs font-bold text-gray-600">Equipos participantes *</span>
-                                <div id="equiposCompetencia" class="grid grid-cols-2 gap-2 rounded-xl border bg-gray-50 p-3 sm:grid-cols-3 lg:grid-cols-4">
+                                <span id="etiquetaEquiposCompetencia" class="mb-1 block text-xs font-bold text-gray-600">Equipos incluidos automáticamente</span>
+                                <div id="equiposCompetencia" class="rounded-xl border bg-gray-50 p-3">
                                     <p class="col-span-full text-xs text-gray-500">Cargando equipos inscritos...</p>
                                 </div>
                             </div>
+                            <label for="competenciaMinParticipantes" class="text-xs font-bold text-gray-600">Mínimo de participantes por equipo *
+                                <input id="competenciaMinParticipantes" type="number" min="1" step="1" value="1" required
+                                    class="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                <span class="mt-1 block font-normal text-gray-500">Cada equipo debe completar este mínimo antes de registrar resultados.</span>
+                            </label>
                             <div class="md:col-span-2 xl:col-span-3">
                                 <label for="competenciaReglas" class="mb-1 block text-xs font-bold text-gray-600">Reglas / notas</label>
                                 <textarea id="competenciaReglas" rows="2" maxlength="1000" placeholder="Reglas especiales, duración, criterios de desempate..."
@@ -1510,8 +1689,8 @@
                     <select id="editAdminRolSelect"
                         class="w-full p-2.5 border rounded-xl font-semibold bg-white"></select>
                 </div>
-                <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
-                    <label class="font-bold text-amber-900 block mb-1">🔑 Cambiar Contraseña (Opcional):</label>
+                <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+                    <label class="font-bold text-yellow-900 block mb-1">🔑 Cambiar Contraseña (Opcional):</label>
                     <input type="password" id="editAdminNewPass" minlength="12" maxlength="128"
                         autocomplete="new-password" placeholder="Mínimo 12 caracteres (opcional)"
                         class="w-full p-2 border rounded-xl bg-white">
@@ -1533,7 +1712,7 @@
             <div class="flex justify-between items-center border-b pb-2">
                 <div>
                     <h3 class="font-bold text-gray-800 text-base flex items-center gap-2">
-                        <i class="fa-solid fa-user-gear text-amber-500"></i> Mi perfil
+                        <i class="fa-solid fa-user-gear text-yellow-500"></i> Mi perfil
                     </h3>
                     <p class="text-xs text-gray-500 mt-1">Actualiza tus datos de acceso y contacto.</p>
                 </div>
@@ -1544,6 +1723,15 @@
             </div>
 
             <form onsubmit="guardarPerfilAdmin(event)" class="space-y-3 text-xs">
+                <div class="flex items-center gap-3 rounded-xl border bg-gray-50 p-3">
+                    <img id="fotoPerfilAdmin" class="hidden h-14 w-14 rounded-full border object-cover" alt="Foto de perfil administrativo">
+                    <div class="min-w-0 flex-1">
+                        <label for="archivoFotoAdmin" class="font-bold text-gray-600">Foto de perfil</label>
+                        <input id="archivoFotoAdmin" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full text-xs">
+                        <button type="button" onclick="subirFotoPerfilAdmin()" class="mt-1 rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-bold text-white">Guardar foto</button>
+                        <p id="estadoFotoAdmin" class="mt-1 text-xs" role="status"></p>
+                    </div>
+                </div>
                 <div>
                     <label for="perfilAdminNombre" class="font-bold text-gray-600">Nombre completo</label>
                     <input type="text" id="perfilAdminNombre" required maxlength="120"
@@ -1559,13 +1747,13 @@
                     <input type="tel" id="perfilAdminTelefono" maxlength="30"
                         class="w-full p-2.5 border rounded-xl font-semibold">
                 </div>
-                <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
-                    <label for="perfilAdminNuevaPass" class="font-bold text-amber-900 block mb-1">Cambiar contraseña
+                <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+                    <label for="perfilAdminNuevaPass" class="font-bold text-yellow-900 block mb-1">Cambiar contraseña
                         (opcional)</label>
                     <input type="password" id="perfilAdminNuevaPass" minlength="12" maxlength="128"
                         autocomplete="new-password" placeholder="Mínimo 12 caracteres; vacío para mantener la actual"
                         class="w-full p-2 border rounded-xl bg-white">
-                    <p class="text-[10px] text-amber-800 mt-1">Si la cambias, usa al menos 12 caracteres.</p>
+                    <p class="text-[10px] text-yellow-800 mt-1">Si la cambias, usa al menos 12 caracteres.</p>
                 </div>
                 <p id="perfilAdminError" class="hidden text-red-600 font-semibold" role="alert"></p>
                 <div class="flex justify-end gap-2 border-t pt-3">
@@ -1605,7 +1793,7 @@
 
             <div class="flex justify-between items-center mb-3 border-b pb-2 flex-shrink-0">
                 <h3 class="font-bold text-gray-800 text-base sm:text-lg flex items-center gap-2">
-                    <i class="fa-solid fa-user-gear text-amber-500"></i> Editar Datos de Campamentista / Staff
+                    <i class="fa-solid fa-user-gear text-yellow-500"></i> Editar Datos de Campamentista / Staff
                 </h3>
                 <button onclick="cerrarModalCampamentista()" class="text-gray-400 hover:text-gray-600"><i
                         class="fa-solid fa-xmark text-lg"></i></button>
@@ -1624,6 +1812,15 @@
             <form onsubmit="confirmarYGuardarInscrito(event)"
                 class="flex-1 overflow-y-auto pr-1 flex flex-col justify-between">
                 <input type="hidden" id="editInsId">
+                <section class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                    <img id="editInsFotoPreview" class="hidden h-16 w-16 rounded-full border border-white object-cover shadow-sm" alt="Foto de perfil del campamentista">
+                    <div class="min-w-0 flex-1">
+                        <label for="archivoFotoInscritoAdmin" class="block text-xs font-bold text-gray-800">Foto de perfil</label>
+                        <input id="archivoFotoInscritoAdmin" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full text-xs">
+                        <p id="estadoFotoInscritoAdmin" class="mt-1 text-xs text-gray-600" role="status">JPG, PNG o WebP; máximo 3 MB.</p>
+                    </div>
+                    <button type="button" onclick="subirFotoInscritoAdmin()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Subir foto</button>
+                </section>
 
                 <div id="tabModalGen" class="space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1636,6 +1833,15 @@
                             <label class="text-xs font-bold text-gray-600">Nombre Completo</label>
                             <input type="text" id="editInsNombre" required
                                 class="w-full p-2 border rounded-xl text-xs outline-none">
+                        </div>
+                        <div>
+                            <label for="editInsGenero" class="text-xs font-bold text-gray-600">Género</label>
+                            <select id="editInsGenero" class="w-full p-2 border rounded-xl text-xs bg-white">
+                                <option value="">-- Seleccionar --</option>
+                                <option value="varon">Varón</option>
+                                <option value="mujer">Mujer</option>
+                                <option value="otro">Otro / Prefiero no decir</option>
+                            </select>
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-600">Fecha de Nacimiento (dd/mm/yyyy)</label>
@@ -1697,9 +1903,9 @@
                                 class="w-full p-2 border rounded-xl text-xs font-bold text-indigo-900 bg-white"></select>
                         </div>
                         <div id="editDivPrecioManual" class="hidden">
-                            <label class="text-xs font-bold text-amber-800">Precio Personalizado (Bs)</label>
+                            <label class="text-xs font-bold text-yellow-800">Precio Personalizado (Bs)</label>
                             <input type="number" min="0" step="0.01" inputmode="decimal" id="editInsPrecioManual"
-                                class="w-full p-2 border rounded-xl text-xs bg-amber-50 font-bold">
+                                class="w-full p-2 border rounded-xl text-xs bg-yellow-50 font-bold">
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-600">Estado Carta de Compromiso</label>
@@ -1772,7 +1978,7 @@
                 </div>
 
                 <div class="flex justify-between items-center gap-2 pt-4 border-t mt-4 flex-shrink-0 bg-white">
-                    <button type="button"
+                    <button type="button" id="btnEliminarCampamentista"
                         onclick="solicitarSeguridad('borrarCampamentista', document.getElementById('editInsId').value)"
                         class="bg-red-100 text-red-700 hover:bg-red-200 text-xs font-bold px-3 py-2 rounded-xl border border-red-300">
                         <i class="fa-solid fa-trash mr-1"></i> Eliminar
@@ -1780,8 +1986,8 @@
                     <div class="flex gap-2">
                         <button type="button" onclick="cerrarModalCampamentista()"
                             class="bg-gray-200 text-gray-700 text-xs font-bold px-4 py-2 rounded-xl">Cancelar</button>
-                        <button type="submit"
-                            class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-5 py-2 rounded-xl shadow">Guardar
+                        <button type="submit" id="btnGuardarEdicionCampamentista"
+                            class="bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold text-xs px-5 py-2 rounded-xl shadow">Guardar
                             Cambios</button>
                     </div>
                 </div>
@@ -1818,6 +2024,7 @@
 
     <script src="assets/js/admin.js"></script>
     <script src="assets/js/competitions.js"></script>
+    <script src="assets/js/team-management.js"></script>
 </body>
 
 </html>

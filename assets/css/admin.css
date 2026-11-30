@@ -258,3 +258,24 @@ a:focus-visible {
 .competencia-tabla-posiciones {
     min-width: 520px;
 }
+details.portal-details > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+details.portal-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+details.portal-details > summary::after {
+    content: "Mostrar";
+    float: right;
+    margin-left: .75rem;
+    color: #4f46e5;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+details.portal-details[open] > summary::after {
+    content: "Ocultar";
+}

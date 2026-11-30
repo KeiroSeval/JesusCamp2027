@@ -29,15 +29,22 @@ function urlArchivoSegura(valor) {
 }
 
 let adminSesion = null;
+let adminHashSesion = null;
 let permisosAdmin = {};
 let listaAdminsGlobal = [];
 let listaRolesGlobal = [];
 let tiposInscripcionGlobal = [];
 let listaInscritosGlobal = [];
 let listaPagosGlobal = [];
+let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
 let accionPendienteProtegida = null;
 let instanciaGrafico = null;
+
+function tienePermisoAdmin(permiso) {
+    return !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || !!permisosAdmin[permiso];
+}
+
 const CAMPOS_REPORTE = [
     { id: 'nombre_completo', label: 'Nombre de persona' },
     { id: 'equipo', label: 'Equipo' },
@@ -229,6 +236,8 @@ function toggleFormulario(idContainer) {
 }
 
 async function guardarQrSistema() {
+    const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
+    if (!(esSuper || permisosAdmin.ingresosConfig)) return alert('No tienes permiso para configurar el QR de pago.');
     const fileInput = document.getElementById('inputQrAdmin');
     if (fileInput.files.length === 0) return alert('Selecciona una imagen de QR.');
 
@@ -242,7 +251,11 @@ async function guardarQrSistema() {
 
     const { data: urlData } = db.storage.from('comprobantes').getPublicUrl(fileName);
 
-    await db.from('configuracion_sistema').upsert({ clave: 'qr_pago_url', valor: urlData.publicUrl });
+    const { error } = await db.from('configuracion_sistema').upsert({ clave: 'qr_pago_url', valor: urlData.publicUrl });
+    if (error) {
+        console.error('Error guardando configuración del QR:', error);
+        return alert(`No se pudo guardar la configuración del QR: ${error.message}`);
+    }
     await registrarLogAuditoria('Actualización QR', 'Ingresos', 'Cambió la imagen del QR oficial de pago');
     alert('Código QR actualizado correctamente.');
 }
@@ -352,6 +365,7 @@ function cerrarModalVerCambios() {
 
 function crearNuevoCampoPersonalizado(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('campos')) return alert('No tienes permiso para gestionar los campos de inscripción.');
     const sqlName = document.getElementById('campoSqlName').value.trim().toLowerCase().replace(/\s+/g, '_');
     const labelName = document.getElementById('campoLabelName').value.trim();
     const tipo = document.getElementById('campoTipo').value;
@@ -384,7 +398,7 @@ function verificarSaldoInscritoSelect(inscritoId) {
     if (!ins) return;
 
     let costo = ins.tipos_inscripcion?.es_manual ? (ins.precio_personalizado || 0) : (ins.tipos_inscripcion?.precio || 140);
-    let misPagos = listaPagosGlobal.filter(p => p.inscrito_id === ins.id);
+    let misPagos = listaPagosSaldoGlobal.filter(p => p.inscrito_id === ins.id);
     let abonado = misPagos.reduce((s, p) => s + Number(p.monto), 0);
     let saldo = costo - abonado;
 
@@ -403,6 +417,10 @@ function verificarSaldoInscritoSelect(inscritoId) {
 async function guardarCobroDirecto(e) {
     e.preventDefault();
     const editId = document.getElementById('pagoAdminIdEdit').value;
+    const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
+    if (editId ? !(esSuper || permisosAdmin.ingresosEditar) : !(esSuper || permisosAdmin.ingresosCrear)) {
+        return alert('No tienes permiso para registrar o editar ingresos.');
+    }
     const inscritoId = document.getElementById('pagoAdminInscrito').value;
     const monto = document.getElementById('pagoAdminMonto').value;
     const obs = document.getElementById('pagoAdminObs').value.trim();
@@ -519,6 +537,7 @@ async function cargarPendientes() {
 }
 
 async function procesarEdicion(idSol, estado) {
+    if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
     const { data: sol, error: errorSolicitud } = await db.from('solicitudes_edicion').select('*').eq('id', idSol).single();
     if (errorSolicitud) {
         console.error('Error consultando solicitud de edición:', errorSolicitud);
@@ -565,7 +584,7 @@ async function procesarEdicion(idSol, estado) {
 }
 
 function cambiarPestana(tab) {
-    const pestanasPermitidas = ['solicitudes', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas'];
+    const pestanasPermitidas = ['solicitudes', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas', 'capitanes', 'participantes', 'cronograma'];
     if (!pestanasPermitidas.includes(tab)) return;
 
     const sufijo = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -604,6 +623,9 @@ function cambiarPestana(tab) {
         roles: ['Permisos y roles', 'Configura el acceso de cada rol administrativo.'],
         auditoria: ['Auditoría y logs', 'Consulta las acciones registradas en el panel.'],
         reglas: ['Reglas y recomendaciones', 'Consulta y administra el documento oficial del campamento.'],
+        capitanes: ['Capitanes de equipo', 'Asigna capitanes y configura los datos visibles para cada equipo.'],
+        participantes: ['Participantes por actividad', 'Revisa o modifica las listas de participación de cada equipo.'],
+        cronograma: ['Cronograma', 'Consulta o edita el cronograma según tus permisos.'],
 
     };
     document.getElementById('tituloModuloActivo').textContent = titulos[tab][0];
@@ -671,6 +693,7 @@ function cambiarPestanaModal(pestana) {
 }
 
 function prepararCrearCategoria() {
+    if (!tienePermisoAdmin('categorias')) return alert('No tienes permiso para gestionar categorías.');
     document.getElementById('catIdEdit').value = '';
     document.getElementById('catNombre').value = '';
     document.getElementById('catPrecio').value = '';
@@ -680,6 +703,7 @@ function prepararCrearCategoria() {
 }
 
 function editarCategoria(id) {
+    if (!tienePermisoAdmin('categorias')) return alert('No tienes permiso para gestionar categorías.');
     const cat = tiposInscripcionGlobal.find(t => t.id === id);
     if (!cat) return;
 
@@ -693,6 +717,7 @@ function editarCategoria(id) {
 
 async function guardarTipoInscripcion(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('categorias')) return alert('No tienes permiso para gestionar categorías.');
     const id = document.getElementById('catIdEdit').value;
     const nombre = document.getElementById('catNombre').value.trim();
     const precio = parseFloat(document.getElementById('catPrecio').value) || 0;
@@ -748,10 +773,10 @@ async function cargarTiposInscripcion() {
     <tr>
       <td class="p-2 font-bold text-indigo-900">${escaparHtml(t.nombre)}</td>
       <td class="p-2 font-semibold">Bs ${escaparHtml(t.precio)}</td>
-      <td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.es_manual ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${t.es_manual ? 'Precio Personalizado' : 'Fijo'}</span></td>
+      <td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.es_manual ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800'}">${t.es_manual ? 'Precio Personalizado' : 'Fijo'}</span></td>
       <td class="p-2">${badgeVisib}</td>
       <td class="p-2 text-center flex justify-center gap-1">
-        <button onclick="editarCategoria(decodeURIComponent('${argumentoSeguroJs(t.id)}'))" class="bg-amber-100 hover:bg-amber-200 text-amber-900 p-1.5 rounded-lg border border-amber-300">
+        <button onclick="editarCategoria(decodeURIComponent('${argumentoSeguroJs(t.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300">
           <i class="fa-solid fa-pencil text-xs"></i>
         </button>
         <button onclick="solicitarSeguridad('borrarCategoria', decodeURIComponent('${argumentoSeguroJs(t.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
@@ -764,6 +789,8 @@ async function cargarTiposInscripcion() {
 }
 
 function prepararCrearCobroDirecto() {
+    const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
+    if (!(esSuper || permisosAdmin.ingresosCrear)) return alert('No tienes permiso para registrar ingresos.');
     document.getElementById('pagoAdminIdEdit').value = '';
     document.getElementById('lblTituloPagoForm').innerText = 'Registrar Pago Manual a Campamentista';
     document.getElementById('pagoAdminInscrito').value = '';
@@ -774,6 +801,8 @@ function prepararCrearCobroDirecto() {
 }
 
 function abrirModalEditarIngreso(pagoId) {
+    const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
+    if (!(esSuper || permisosAdmin.ingresosEditar)) return alert('No tienes permiso para editar ingresos.');
     const pago = listaPagosGlobal.find(p => p.id === pagoId);
     if (!pago) return;
 
@@ -786,6 +815,7 @@ function abrirModalEditarIngreso(pagoId) {
 }
 
 function prepararCrearEgreso() {
+    if (!tienePermisoAdmin('egresosCrear')) return alert('No tienes permiso para registrar egresos.');
     document.getElementById('egIdEdit').value = '';
     document.getElementById('egConcepto').value = '';
     document.getElementById('egCategoria').value = 'Alimentación';
@@ -794,6 +824,7 @@ function prepararCrearEgreso() {
 }
 
 function abrirModalEditarEgreso(id, concepto, categoria, monto) {
+    if (!tienePermisoAdmin('egresosEditar')) return alert('No tienes permiso para editar egresos.');
     document.getElementById('egIdEdit').value = id;
     document.getElementById('egConcepto').value = concepto;
     document.getElementById('egCategoria').value = categoria;
@@ -804,6 +835,9 @@ function abrirModalEditarEgreso(id, concepto, categoria, monto) {
 async function registrarNuevoEgreso(e) {
     e.preventDefault();
     const id = document.getElementById('egIdEdit').value;
+    if (id ? !tienePermisoAdmin('egresosEditar') : !tienePermisoAdmin('egresosCrear')) {
+        return alert('No tienes permiso para registrar o editar egresos.');
+    }
     const concepto = document.getElementById('egConcepto').value.trim();
     const categoria = document.getElementById('egCategoria').value;
     const monto = parseFloat(document.getElementById('egMonto').value) || 0;
@@ -830,6 +864,7 @@ async function registrarNuevoEgreso(e) {
 
 async function guardarAdmin(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('usuarios')) return alert('No tienes permiso para gestionar administradores.');
     const nombre = document.getElementById('adminNewNombre').value.trim();
     const user = document.getElementById('adminNewUser').value.trim();
     const pass = document.getElementById('adminNewPass').value;
@@ -852,6 +887,7 @@ async function guardarAdmin(e) {
 }
 
 function abrirModalEditarAdmin(adminId) {
+    if (!tienePermisoAdmin('usuarios')) return alert('No tienes permiso para gestionar administradores.');
     const admin = listaAdminsGlobal.find(a => a.id === adminId);
     if (!admin) return;
 
@@ -912,6 +948,11 @@ function abrirModalPerfilAdmin() {
     document.getElementById('perfilAdminUsuario').value = adminSesion.usuario || '';
     document.getElementById('perfilAdminTelefono').value = adminSesion.telefono || '';
     document.getElementById('perfilAdminNuevaPass').value = '';
+    const imagenPerfil = document.getElementById('fotoPerfilAdmin');
+    imagenPerfil.src = urlArchivoSegura(adminSesion.foto_perfil_url) || '';
+    imagenPerfil.classList.toggle('hidden', !imagenPerfil.src);
+    document.getElementById('archivoFotoAdmin').value = '';
+    document.getElementById('estadoFotoAdmin').textContent = '';
     document.getElementById('perfilAdminError').classList.add('hidden');
     document.getElementById('perfilAdminError').textContent = '';
     document.getElementById('modalPerfilAdmin').classList.remove('hidden');
@@ -962,6 +1003,7 @@ async function guardarPerfilAdmin(e) {
 
         const nombreAnterior = adminSesion.nombre;
         adminSesion = { ...adminSesion, ...data };
+        if (nuevaPass) adminHashSesion = payload.password_hash;
         document.getElementById('txtAdminInfo').innerText = data.nombre;
         await registrarLogAuditoria('Actualización de perfil', 'Mi Perfil', `Actualizó sus datos de acceso${nuevaPass ? ' y contraseña' : ''}.`);
         cerrarModalPerfilAdmin();
@@ -978,6 +1020,7 @@ async function guardarPerfilAdmin(e) {
 }
 
 function prepararCrearRol() {
+    if (!tienePermisoAdmin('roles')) return alert('No tienes permiso para gestionar roles.');
     document.getElementById('rolIdEdit').value = '';
     document.getElementById('rolNombre').value = '';
     document.querySelectorAll('#formContenedorRol input[type="checkbox"]').forEach(c => c.checked = false);
@@ -986,6 +1029,7 @@ function prepararCrearRol() {
 
 async function guardarRol(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('roles')) return alert('No tienes permiso para gestionar roles.');
     const id = document.getElementById('rolIdEdit').value;
     const nombre = document.getElementById('rolNombre').value.trim();
 
@@ -998,7 +1042,10 @@ async function guardarRol(e) {
         inscritosEliminar: document.getElementById('permInscritosEliminar').checked,
         categorias: document.getElementById('permCategorias').checked,
         ingresosVer: document.getElementById('permIngresosVer').checked,
+        ingresosCrear: document.getElementById('permIngresosCrear').checked,
+        ingresosEditar: document.getElementById('permIngresosEditar').checked,
         ingresosEliminar: document.getElementById('permIngresosEliminar').checked,
+        ingresosConfig: document.getElementById('permIngresosConfig').checked,
         egresosVer: document.getElementById('permEgresosVer').checked,
         egresosCrear: document.getElementById('permEgresosCrear').checked,
         egresosEditar: document.getElementById('permEgresosEditar').checked,
@@ -1006,6 +1053,14 @@ async function guardarRol(e) {
         reportesVer: document.getElementById('permReportesVer').checked,
         reportesCrear: document.getElementById('permReportesCrear').checked,
         competencias: document.getElementById('permCompetencias').checked,
+        participantes: document.getElementById('permParticipantes').checked,
+        capitanes: document.getElementById('permCapitanes').checked,
+        capitanesConfig: document.getElementById('permCapitanesConfig').checked,
+        campos: document.getElementById('permCampos').checked,
+        auditoria: document.getElementById('permAuditoria').checked,
+        cronogramaVer: document.getElementById('permCronogramaVer').checked,
+        cronogramaEditar: document.getElementById('permCronogramaEditar').checked,
+        cronogramaConfig: document.getElementById('permCronogramaConfig').checked,
         usuarios: document.getElementById('permUsuarios').checked,
         roles: document.getElementById('permRoles').checked,
         reglas: document.getElementById('permReglas').checked,
@@ -1058,7 +1113,22 @@ async function iniciarSesionAdmin(e) {
     if (!admin) return alert('Credenciales incorrectas');
 
     adminSesion = admin;
+    adminHashSesion = hashHex;
     permisosAdmin = admin.roles?.permisos || {};
+    db.from('administradores')
+        .select('foto_perfil_url')
+        .eq('id', admin.id)
+        .maybeSingle()
+        .then(({ data: perfil, error: errorPerfil }) => {
+            if (errorPerfil) {
+                console.warn('No se pudo cargar la foto del administrador; esta función requiere la migración de perfil.', errorPerfil);
+                return;
+            }
+            if (String(adminSesion?.id) === String(admin.id)) {
+                adminSesion.foto_perfil_url = perfil?.foto_perfil_url || null;
+            }
+        })
+        .catch(error => console.error('Error cargando la foto del administrador:', error));
     cargarColumnasInscritosPerfil();
 
     document.getElementById('secLogin').classList.add('hidden');
@@ -1070,10 +1140,13 @@ async function iniciarSesionAdmin(e) {
 
     await cargarTiposInscripcion();
     aplicarPermisosVisuales();
+    await cargarTodoElDashboard();
+    if (typeof inicializarGestionCampamento === 'function') {
+        await inicializarGestionCampamento();
+    }
     const primeraPestanaDisponible = Array.from(document.querySelectorAll('.tab-btn'))
         .find(boton => getComputedStyle(boton).display !== 'none');
     if (primeraPestanaDisponible) cambiarPestana(primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase());
-    cargarTodoElDashboard();
     inicializarCatalogoReportes();
     cargarPlantillasSelect();
     await registrarLogAuditoria('Inicio de Sesión', 'Acceso', 'El administrador ingresó al sistema.');
@@ -1090,30 +1163,95 @@ function aplicarPermisosVisuales() {
 
     const puedeVerFinanzas = esSuper || permisosAdmin.verFinanzas;
     document.getElementById('contTarjetasFinanzas').style.display = puedeVerFinanzas ? 'grid' : 'none';
+    document.getElementById('col_saldo').disabled = !(esSuper || permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear);
 
     document.getElementById('navSolicitudes').style.display = (esSuper || permisosAdmin.solicitudes) ? 'block' : 'none';
-    document.getElementById('navInscritos').style.display = (esSuper || permisosAdmin.inscritosVer) ? 'block' : 'none';
+    const puedeVerInscritos = esSuper || permisosAdmin.inscritosVer;
+    const puedeCrearInscritos = esSuper || permisosAdmin.inscritosCrear;
+    document.getElementById('navInscritos').style.display = (puedeVerInscritos || puedeCrearInscritos) ? 'block' : 'none';
+    document.getElementById('contenedorBuscarInscrito').classList.toggle('hidden', !puedeVerInscritos);
+    document.getElementById('btnConfigColumnasInscritos').classList.toggle('hidden', !puedeVerInscritos);
+    if (!puedeVerInscritos) document.getElementById('panelConfigColumnas').classList.add('hidden');
+    document.getElementById('seccionTablaInscritos').classList.toggle('hidden', !puedeVerInscritos);
+    document.getElementById('btnInscribirCampamentista').classList.toggle('hidden', !puedeCrearInscritos);
+    document.getElementById('btnEliminarCampamentista').classList.toggle('hidden', !(esSuper || permisosAdmin.inscritosEliminar));
+    document.getElementById('btnGuardarEdicionCampamentista').classList.toggle('hidden', !(esSuper || permisosAdmin.inscritosEditar));
+    if (!puedeCrearInscritos) document.getElementById('formContenedorCampamentista').classList.add('hidden');
+    document.getElementById('navCampos').style.display = (esSuper || permisosAdmin.campos) ? 'block' : 'none';
     document.getElementById('navCategorias').style.display = (esSuper || permisosAdmin.categorias) ? 'block' : 'none';
-    document.getElementById('navIngresos').style.display = (esSuper || permisosAdmin.ingresosVer) ? 'block' : 'none';
+    document.getElementById('seccionQrIngresos').classList.toggle('hidden', !(esSuper || permisosAdmin.ingresosConfig));
+    document.getElementById('btnRegistrarCobroDirecto').classList.toggle('hidden', !(esSuper || permisosAdmin.ingresosCrear));
+    document.getElementById('tablaHistorialIngresos').classList.toggle('hidden', !(esSuper || permisosAdmin.ingresosVer));
+    document.getElementById('navIngresos').style.display = (esSuper || permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear || permisosAdmin.ingresosConfig) ? 'block' : 'none';
     const puedeGestionarCompetencias = esSuper || permisosAdmin.competencias;
     document.getElementById('navCompetenciasGroup').style.display = puedeGestionarCompetencias ? 'block' : 'none';
     document.getElementById('navCompetencias').style.display = puedeGestionarCompetencias ? 'flex' : 'none';
-    document.getElementById('navEgresos').style.display = (esSuper || permisosAdmin.egresosVer) ? 'block' : 'none';
+    const puedeVerEgresos = esSuper || permisosAdmin.egresosVer;
+    const puedeCrearEgresos = esSuper || permisosAdmin.egresosCrear;
+    const puedeEditarEgresos = esSuper || permisosAdmin.egresosEditar;
+    document.getElementById('navEgresos').style.display = (puedeVerEgresos || puedeCrearEgresos) ? 'block' : 'none';
+    document.getElementById('btnRegistrarEgreso').classList.toggle('hidden', !puedeCrearEgresos);
+    document.getElementById('tablaEgresos').classList.toggle('hidden', !puedeVerEgresos);
+    if (!(puedeCrearEgresos || puedeEditarEgresos)) document.getElementById('formContenedorEgreso').classList.add('hidden');
     document.getElementById('navReportes').style.display = (esSuper || permisosAdmin.reportesVer) ? 'block' : 'none';
     document.getElementById('navUsuarios').style.display = (esSuper || permisosAdmin.usuarios) ? 'block' : 'none';
     document.getElementById('navRoles').style.display = (esSuper || permisosAdmin.roles) ? 'block' : 'none';
-    document.getElementById('navAuditoria').style.display = esSuper ? 'block' : 'none';
+    document.getElementById('navAuditoria').style.display = (esSuper || permisosAdmin.auditoria) ? 'block' : 'none';
     document.getElementById('navReglas').style.display = (esSuper || permisosAdmin.reglas) ? 'block' : 'none';
+    document.getElementById('navCapitanes').style.display = (esSuper || permisosAdmin.capitanes || permisosAdmin.capitanesConfig) ? 'block' : 'none';
+    document.getElementById('navParticipantes').style.display = (esSuper || permisosAdmin.participantes || permisosAdmin.competencias) ? 'block' : 'none';
+    document.getElementById('navCronograma').style.display = (esSuper || permisosAdmin.cronogramaVer ||
+        permisosAdmin.cronogramaEditar || permisosAdmin.cronogramaConfig) ? 'block' : 'none';
 }
 
 async function cargarTodoElDashboard() {
-    const { data: inscritos } = await db.from('inscritos').select('*, tipos_inscripcion(*)');
-    listaInscritosGlobal = inscritos || [];
+    const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
+    const puedeVerDatosCompletos = esSuper || permisosAdmin.inscritosVer || permisosAdmin.reportesVer;
+    const necesitaListaBase = esSuper || permisosAdmin.competencias || permisosAdmin.participantes ||
+        permisosAdmin.capitanes || permisosAdmin.ingresosCrear || permisosAdmin.ingresosEditar;
+    let inscritos = [];
+    if (puedeVerDatosCompletos) {
+        const resultado = await db.from('inscritos').select('*, tipos_inscripcion(*)');
+        inscritos = resultado.data || [];
+    } else if (necesitaListaBase) {
+        const columnas = permisosAdmin.ingresosCrear || permisosAdmin.ingresosEditar
+            ? 'id, nombre_completo, equipo, es_staff, ci, tipo_inscripcion_id, precio_personalizado, tipos_inscripcion(*)'
+            : 'id, nombre_completo, equipo, es_staff';
+        const resultado = await db.from('inscritos').select(columnas);
+        inscritos = resultado.data || [];
+    }
+    listaInscritosGlobal = inscritos;
 
-    const { data: pagos } = await db.from('pagos').select('*, inscritos(nombre_completo)').eq('estado', 'Aprobado');
-    listaPagosGlobal = pagos || [];
+    const puedeVerIngresos = esSuper || permisosAdmin.ingresosVer;
+    const puedeVerMontosPagados = puedeVerIngresos || permisosAdmin.ingresosCrear || permisosAdmin.verFinanzas;
+    let pagosParaTotales = [];
+    if (puedeVerIngresos) {
+        const { data } = await db.from('pagos').select('*, inscritos(nombre_completo)').eq('estado', 'Aprobado');
+        listaPagosGlobal = data || [];
+        listaPagosSaldoGlobal = listaPagosGlobal;
+        pagosParaTotales = listaPagosGlobal;
+    } else if (puedeVerMontosPagados) {
+        const columnasPago = permisosAdmin.ingresosCrear ? 'inscrito_id, monto' : 'monto';
+        const { data } = await db.from('pagos').select(columnasPago).eq('estado', 'Aprobado');
+        listaPagosGlobal = [];
+        listaPagosSaldoGlobal = data || [];
+        pagosParaTotales = data || [];
+    } else {
+        listaPagosGlobal = [];
+        listaPagosSaldoGlobal = [];
+    }
 
-    const { data: egresos } = await db.from('egresos').select('*');
+    const puedeVerEgresos = esSuper || permisosAdmin.egresosVer;
+    let egresosParaTotales = [];
+    let egresos = [];
+    if (puedeVerEgresos) {
+        const { data } = await db.from('egresos').select('*');
+        egresos = data || [];
+        egresosParaTotales = egresos;
+    } else if (esSuper || permisosAdmin.verFinanzas) {
+        const { data } = await db.from('egresos').select('monto');
+        egresosParaTotales = data || [];
+    }
 
     let cntStaff = 0;
     let cntCampamentistas = 0;
@@ -1128,8 +1266,8 @@ async function cargarTodoElDashboard() {
     document.getElementById('stTotalGeneral').innerText = listaInscritosGlobal.length;
 
     let ing = 0, eg = 0;
-    listaPagosGlobal.forEach(p => ing += Number(p.monto));
-    (egresos || []).forEach(e => eg += Number(e.monto));
+    pagosParaTotales.forEach(p => ing += Number(p.monto));
+    egresosParaTotales.forEach(e => eg += Number(e.monto));
 
     document.getElementById('stIngresos').innerText = `Bs ${ing}`;
     document.getElementById('stEgresos').innerText = `Bs ${eg}`;
@@ -1147,6 +1285,8 @@ async function cargarTodoElDashboard() {
 
     const tbodyIng = document.getElementById('tblHistorialIngresos');
     tbodyIng.innerHTML = '';
+    const puedeEditarIngreso = esSuper || permisosAdmin.ingresosEditar;
+    const puedeEliminarIngreso = esSuper || permisosAdmin.ingresosEliminar;
     listaPagosGlobal.forEach(p => {
         const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
         tbodyIng.innerHTML += `
@@ -1157,18 +1297,20 @@ async function cargarTodoElDashboard() {
     <td class="p-2">${escaparHtml(p.observaciones || '-')}</td>
     <td class="p-2">${comprobanteUrl ? `<a href="${escaparHtml(comprobanteUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-bold">Ver Foto</a>` : 'Sin Foto'}</td>
     <td class="p-2 text-center flex justify-center gap-1">
-      <button onclick="abrirModalEditarIngreso(decodeURIComponent('${argumentoSeguroJs(p.id)}'))" class="bg-amber-100 hover:bg-amber-200 text-amber-900 p-1.5 rounded-lg border border-amber-300">
+      ${puedeEditarIngreso ? `<button onclick="abrirModalEditarIngreso(decodeURIComponent('${argumentoSeguroJs(p.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300">
         <i class="fa-solid fa-pencil text-xs"></i>
-      </button>
-      <button onclick="solicitarSeguridad('borrarIngreso', decodeURIComponent('${argumentoSeguroJs(p.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
+      </button>` : ''}
+      ${puedeEliminarIngreso ? `<button onclick="solicitarSeguridad('borrarIngreso', decodeURIComponent('${argumentoSeguroJs(p.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
         <i class="fa-solid fa-trash text-xs"></i>
-      </button>
+      </button>` : ''}
     </td>
   </tr>`;
     });
 
     const tbodyEg = document.getElementById('tblListaEgresos');
     tbodyEg.innerHTML = '';
+    const puedeEditarEgreso = esSuper || permisosAdmin.egresosEditar;
+    const puedeEliminarEgreso = esSuper || permisosAdmin.egresosEliminar;
     (egresos || []).forEach(e => {
         tbodyEg.innerHTML += `
   <tr>
@@ -1178,19 +1320,19 @@ async function cargarTodoElDashboard() {
     <td class="p-2 font-bold text-red-600">Bs ${escaparHtml(e.monto)}</td>
     <td class="p-2">${escaparHtml(e.registrado_por || 'Admin')}</td>
     <td class="p-2 text-center flex justify-center gap-1">
-      <button onclick="abrirModalEditarEgreso(decodeURIComponent('${argumentoSeguroJs(e.id)}'), decodeURIComponent('${argumentoSeguroJs(e.concepto)}'), decodeURIComponent('${argumentoSeguroJs(e.categoria)}'), decodeURIComponent('${argumentoSeguroJs(e.monto)}'))" class="bg-amber-100 hover:bg-amber-200 text-amber-800 p-1.5 rounded-lg border border-amber-300">
+      ${puedeEditarEgreso ? `<button onclick="abrirModalEditarEgreso(decodeURIComponent('${argumentoSeguroJs(e.id)}'), decodeURIComponent('${argumentoSeguroJs(e.concepto)}'), decodeURIComponent('${argumentoSeguroJs(e.categoria)}'), decodeURIComponent('${argumentoSeguroJs(e.monto)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 p-1.5 rounded-lg border border-yellow-300">
         <i class="fa-solid fa-pencil text-xs"></i>
-      </button>
-      <button onclick="solicitarSeguridad('borrarEgreso', decodeURIComponent('${argumentoSeguroJs(e.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
+      </button>` : ''}
+      ${puedeEliminarEgreso ? `<button onclick="solicitarSeguridad('borrarEgreso', decodeURIComponent('${argumentoSeguroJs(e.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
         <i class="fa-solid fa-trash text-xs"></i>
-      </button>
+      </button>` : ''}
     </td>
   </tr>`;
     });
 
-    cargarPendientes();
-    cargarRolesYAdmins();
-    cargarAuditoriaLogs();
+    if (!adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || permisosAdmin.solicitudes) cargarPendientes();
+    if (!adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || permisosAdmin.usuarios || permisosAdmin.roles) cargarRolesYAdmins();
+    if (!adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || permisosAdmin.auditoria) cargarAuditoriaLogs();
 }
 
 function claveColumnasInscritosPerfil() {
@@ -1238,6 +1380,8 @@ function actualizarColumnasInscritos() {
 }
 
 function renderizarTablaInscritos() {
+    const puedeEditarInscritos = tienePermisoAdmin('inscritosEditar');
+    const showFoto = document.getElementById('col_foto').checked;
     const showCi = document.getElementById('col_ci').checked;
     const showNombre = document.getElementById('col_nombre').checked;
     const showFecha = document.getElementById('col_fecha').checked;
@@ -1254,13 +1398,17 @@ function renderizarTablaInscritos() {
     const showAlergias = document.getElementById('col_alergias').checked;
     const showTutor = document.getElementById('col_tutor').checked;
     const showCarta = document.getElementById('col_carta').checked;
-    const campoOrden = document.getElementById('selOrdenInscritos').value;
-    const showSaldo = document.getElementById('col_saldo').checked || campoOrden === 'saldo';
+    const puedeVerSaldos = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' ||
+        permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear;
+    const ordenSeleccionado = document.getElementById('selOrdenInscritos').value;
+    const campoOrden = !puedeVerSaldos && ordenSeleccionado === 'saldo' ? 'nombre_completo' : ordenSeleccionado;
+    const showSaldo = puedeVerSaldos &&
+        (document.getElementById('col_saldo').checked || campoOrden === 'saldo');
     const showEquipo = document.getElementById('col_equipo').checked;
     const busqueda = (document.getElementById('txtBuscarInscrito')?.value || '').toLowerCase().trim();
 
     const abonadoPorInscrito = new Map();
-    listaPagosGlobal.forEach(p => {
+    listaPagosSaldoGlobal.forEach(p => {
         abonadoPorInscrito.set(
             p.inscrito_id,
             (abonadoPorInscrito.get(p.inscrito_id) || 0) + Number(p.monto || 0)
@@ -1296,6 +1444,7 @@ function renderizarTablaInscritos() {
     const thead = document.getElementById('theadInscritos');
     thead.innerHTML = `
     <tr>
+        ${showFoto ? '<th class="p-2">Foto</th>' : ''}
         ${showCi ? '<th class="p-2">C.I.</th>' : ''}
         ${showNombre ? '<th class="p-2">Nombre Completo</th>' : ''}
         ${showFecha ? '<th class="p-2">Fecha Nac. (dd/mm/yyyy) / Edad</th>' : ''}
@@ -1339,7 +1488,7 @@ function renderizarTablaInscritos() {
         }
 
         const saldo = obtenerSaldo(i);
-        const saldoColor = saldo > 0 ? 'text-red-700' : saldo === 0 ? 'text-green-700' : 'text-amber-700';
+        const saldoColor = saldo > 0 ? 'text-red-700' : saldo === 0 ? 'text-green-700' : 'text-yellow-700';
         const saldoFormateado = saldo.toLocaleString('es-BO', {
             minimumFractionDigits: 0,
             maximumFractionDigits: 2
@@ -1347,6 +1496,7 @@ function renderizarTablaInscritos() {
 
         tbodyIns.innerHTML += `
   <tr>
+    ${showFoto ? `<td class="p-2">${urlArchivoSegura(i.foto_perfil_url) ? `<img src="${escaparHtml(urlArchivoSegura(i.foto_perfil_url))}" alt="Foto de ${escaparHtml(i.nombre_completo)}" loading="lazy" class="h-10 w-10 rounded-full border border-gray-200 object-cover">` : '<span class="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400"><i class="fa-solid fa-user"></i></span>'}</td>` : ''}
     ${showCi ? `<td class="p-2 font-bold">${escaparHtml(i.ci)}</td>` : ''}
     ${showNombre ? `<td class="p-2 font-semibold text-gray-800">${escaparHtml(i.nombre_completo)}</td>` : ''}
     ${showFecha ? `<td class="p-2 font-mono text-[11px]">${escaparHtml(i.fecha_nacimiento ? `${formatearFechaLatina(i.fecha_nacimiento)} (${edadTxt})` : '-')}</td>` : ''}
@@ -1366,9 +1516,9 @@ function renderizarTablaInscritos() {
     ${showTutor ? `<td class="p-2">${i.tutor_nombre ? `${escaparHtml(i.tutor_nombre)} (${escaparHtml(i.tutor_telefono || '')})` : '-'}</td>` : ''}
     ${showCarta ? `<td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${colorBadge}">${escaparHtml(estadoCarta)}</span></td>` : ''}
     <td class="p-2 text-center">
-      <button onclick="abrirModalEditarCampamentista(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="bg-amber-100 hover:bg-amber-200 text-amber-900 p-1.5 rounded-lg border border-amber-300 transition" title="Editar">
+      ${puedeEditarInscritos ? `<button onclick="abrirModalEditarCampamentista(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300 transition" title="Editar">
         <i class="fa-solid fa-pencil text-xs"></i>
-      </button>
+      </button>` : ''}
     </td>
   </tr>`;
     });
@@ -1725,12 +1875,19 @@ async function generarReporteGrafico() {
 }
 
 async function abrirModalEditarCampamentista(id) {
+    if (!tienePermisoAdmin('inscritosEditar')) return alert('No tienes permiso para editar campamentistas.');
     const { data: i } = await db.from('inscritos').select('*').eq('id', id).single();
     if (!i) return;
 
     document.getElementById('editInsId').value = i.id;
+    const fotoPreview = document.getElementById('editInsFotoPreview');
+    fotoPreview.src = urlArchivoSegura(i.foto_perfil_url) || '';
+    fotoPreview.classList.toggle('hidden', !fotoPreview.src);
+    document.getElementById('archivoFotoInscritoAdmin').value = '';
+    mostrarEstadoGestion('estadoFotoInscritoAdmin', 'JPG, PNG o WebP; máximo 3 MB.');
     document.getElementById('editInsCi').value = i.ci;
     document.getElementById('editInsNombre').value = i.nombre_completo;
+    document.getElementById('editInsGenero').value = i.genero || '';
     document.getElementById('editInsFechaNac').value = i.fecha_nacimiento ? formatearFechaLatina(i.fecha_nacimiento) : '';
     if (i.fecha_nacimiento) {
         calcularEdadDesdeFecha('editInsFechaNac', 'editInsEdadVal', 'editSecTutor');
@@ -1767,6 +1924,7 @@ function cerrarModalCampamentista() {
 
 function confirmarYGuardarInscrito(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('inscritosEditar')) return alert('No tienes permiso para editar campamentistas.');
     const sabeNadarVal = document.getElementById('editInsSabeNadar').value;
     if (sabeNadarVal !== 'true' && sabeNadarVal !== 'false') {
         cambiarPestanaModal('salud');
@@ -1783,6 +1941,18 @@ function confirmarYGuardarInscrito(e) {
 }
 
 function solicitarSeguridad(tipoAccion, idParam = null) {
+    const permisoRequerido = {
+        guardarEdicionCompletaInscrito: 'inscritosEditar',
+        borrarCampamentista: 'inscritosEliminar',
+        borrarIngreso: 'ingresosEliminar',
+        borrarEgreso: 'egresosEliminar',
+        borrarAdmin: 'usuarios',
+        borrarRol: 'roles',
+        borrarCategoria: 'categorias'
+    }[tipoAccion];
+    if (permisoRequerido && !tienePermisoAdmin(permisoRequerido)) {
+        return alert('No tienes permiso para realizar esta acción.');
+    }
     accionPendienteProtegida = { tipo: tipoAccion, id: idParam };
     document.getElementById('inputPassConfirm').value = '';
     document.getElementById('modalConfirmPass').classList.remove('hidden');
@@ -1829,6 +1999,7 @@ async function ejecutarAcciónProtegida() {
         const { error: errorEdicion } = await db.from('inscritos').update({
             ci: document.getElementById('editInsCi').value,
             nombre_completo: nom,
+            genero: document.getElementById('editInsGenero').value || null,
             fecha_nacimiento: fechaNacVal,
             es_menor: esMenorVal,
             telefono: document.getElementById('editInsTel').value,
@@ -1889,6 +2060,7 @@ async function ejecutarAcciónProtegida() {
 
 async function crearNuevoCampamentista(e) {
     e.preventDefault();
+    if (!tienePermisoAdmin('inscritosCrear')) return alert('No tienes permiso para crear campamentistas.');
     const nom = document.getElementById('newNombre').value.trim();
     const celula = obtenerCelula('newCelula', 'newCelulaOtra');
     const fechaNacimientoEntrada = document.getElementById('newFechaNac').value.trim();
@@ -1904,6 +2076,7 @@ async function crearNuevoCampamentista(e) {
     await db.from('inscritos').insert([{
         ci: document.getElementById('newCi').value.trim(),
         nombre_completo: nom,
+        genero: document.getElementById('newGenero').value || null,
         fecha_nacimiento: fechaNacVal,
         es_menor: esMenorVal,
         telefono: document.getElementById('newTel').value.trim(),
@@ -1941,9 +2114,13 @@ async function cargarRolesYAdmins() {
         listaRolesGlobal.forEach(r => selectRol.innerHTML += `<option value="${escaparHtml(r.id)}">${escaparHtml(r.nombre)}</option>`);
     }
 
-    const { data: admins } = await db.from('administradores')
-        .select('id, nombre, usuario, telefono, rol_id, roles(*)');
-    listaAdminsGlobal = admins || [];
+    if (tienePermisoAdmin('usuarios')) {
+        const { data: admins } = await db.from('administradores')
+            .select('id, nombre, usuario, telefono, rol_id, roles(*)');
+        listaAdminsGlobal = admins || [];
+    } else {
+        listaAdminsGlobal = [];
+    }
 
     const tbodyA = document.getElementById('tblListaAdmins');
     if (tbodyA) {
@@ -1956,7 +2133,7 @@ async function cargarRolesYAdmins() {
         <td class="p-2 font-bold text-emerald-700">${escaparHtml(a.telefono || '-')}</td>
         <td class="p-2 font-bold text-indigo-700">${escaparHtml(a.roles?.nombre || 'SuperAdmin')}</td>
         <td class="p-2 text-center flex justify-center gap-1">
-          <button onclick="abrirModalEditarAdmin(decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-amber-100 hover:bg-amber-200 text-amber-900 p-1.5 rounded-lg border border-amber-300" title="Editar Admin / Contraseña">
+          <button onclick="abrirModalEditarAdmin(decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300" title="Editar Admin / Contraseña">
             <i class="fa-solid fa-pencil text-xs"></i>
           </button>
           <button onclick="solicitarSeguridad('borrarAdmin', decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200" title="Eliminar">
@@ -1979,7 +2156,7 @@ async function cargarRolesYAdmins() {
         <td class="p-2 font-bold text-indigo-900">${escaparHtml(r.nombre)}</td>
         <td class="p-2 text-[10px] text-gray-500">${escaparHtml(permisosTxt || 'Sin permisos')}</td>
         <td class="p-2 text-center flex justify-center gap-1">
-          <button onclick="cargarRolParaEditar(decodeURIComponent('${argumentoSeguroJs(r.id)}'), decodeURIComponent('${argumentoSeguroJs(r.nombre)}'), '${permisosEncoded}')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 p-1.5 rounded-lg border border-amber-300">
+          <button onclick="cargarRolParaEditar(decodeURIComponent('${argumentoSeguroJs(r.id)}'), decodeURIComponent('${argumentoSeguroJs(r.nombre)}'), '${permisosEncoded}')" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300">
             <i class="fa-solid fa-pencil text-xs"></i>
           </button>
           <button onclick="solicitarSeguridad('borrarRol', decodeURIComponent('${argumentoSeguroJs(r.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200">
@@ -1992,6 +2169,7 @@ async function cargarRolesYAdmins() {
 }
 
 function cargarRolParaEditar(id, nombre, permisosEncoded) {
+    if (!tienePermisoAdmin('roles')) return alert('No tienes permiso para gestionar roles.');
     document.getElementById('rolIdEdit').value = id;
     document.getElementById('rolNombre').value = nombre;
 
@@ -2006,7 +2184,10 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('permInscritosEliminar').checked = !!permisos.inscritosEliminar;
     document.getElementById('permCategorias').checked = !!permisos.categorias;
     document.getElementById('permIngresosVer').checked = !!permisos.ingresosVer;
+    document.getElementById('permIngresosCrear').checked = !!permisos.ingresosCrear;
+    document.getElementById('permIngresosEditar').checked = !!permisos.ingresosEditar;
     document.getElementById('permIngresosEliminar').checked = !!permisos.ingresosEliminar;
+    document.getElementById('permIngresosConfig').checked = !!permisos.ingresosConfig;
     document.getElementById('permEgresosVer').checked = !!permisos.egresosVer;
     document.getElementById('permEgresosCrear').checked = !!permisos.egresosCrear;
     document.getElementById('permEgresosEditar').checked = !!permisos.egresosEditar;
@@ -2014,6 +2195,14 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('permReportesVer').checked = !!permisos.reportesVer;
     document.getElementById('permReportesCrear').checked = !!permisos.reportesCrear;
     document.getElementById('permCompetencias').checked = !!permisos.competencias;
+    document.getElementById('permParticipantes').checked = !!permisos.participantes;
+    document.getElementById('permCapitanes').checked = !!permisos.capitanes;
+    document.getElementById('permCapitanesConfig').checked = !!permisos.capitanesConfig;
+    document.getElementById('permCampos').checked = !!permisos.campos;
+    document.getElementById('permAuditoria').checked = !!permisos.auditoria;
+    document.getElementById('permCronogramaVer').checked = !!permisos.cronogramaVer;
+    document.getElementById('permCronogramaEditar').checked = !!permisos.cronogramaEditar;
+    document.getElementById('permCronogramaConfig').checked = !!permisos.cronogramaConfig;
     document.getElementById('permUsuarios').checked = !!permisos.usuarios;
     document.getElementById('permRoles').checked = !!permisos.roles;
     document.getElementById('permReglas').checked = !!permisos.reglas;
@@ -2022,6 +2211,7 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
 }
 
 async function procesarCarta(id, nuevoEstado, nombre) {
+    if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
     const { error } = await db.from('inscritos').update({ estado_carta: nuevoEstado }).eq('id', id);
     if (error) {
         console.error('Error actualizando estado de carta:', error);
@@ -2033,6 +2223,7 @@ async function procesarCarta(id, nuevoEstado, nombre) {
 }
 
 async function procesarPago(id, estado, nombre, monto) {
+    if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
     const { error } = await db.from('pagos').update({ estado }).eq('id', id);
     if (error) {
         console.error('Error actualizando estado del pago:', error);
@@ -2056,7 +2247,7 @@ async function cargarDocumentoReglasAdmin() {
 
     if (error || !data?.publicUrl) {
         estado.textContent = 'No existe un documento publicado.';
-        estado.className = 'text-xs text-amber-700';
+        estado.className = 'text-xs text-yellow-700';
         visor.src = 'about:blank';
         btnVer.classList.add('hidden');
         btnDescargar.classList.add('hidden');
@@ -2174,4 +2365,8 @@ async function eliminarDocumentoReglasAdmin() {
     alert('Documento eliminado.');
 }
 
-function cerrarSesion() { location.reload(); }
+function cerrarSesion() {
+    adminHashSesion = null;
+    adminSesion = null;
+    location.reload();
+}
