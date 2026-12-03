@@ -89,25 +89,11 @@ inicializarSelectoresCelula();
 let tiposInscripcionVisibles = [];
 
 function formatearFechaLatina(fechaStr) {
-    if (!fechaStr) return '-';
-    const partes = fechaStr.split('T')[0].split('-');
-    if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
-    return fechaStr;
+    return formatearFechaDDMMYYYY(fechaStr);
 }
 
 function convertirFechaNacimientoISO(valor) {
-    if (!valor) return null;
-    const coincidencia = valor.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (!coincidencia) return null;
-
-    const [, diaTexto, mesTexto, anioTexto] = coincidencia;
-    const dia = Number(diaTexto);
-    const mes = Number(mesTexto);
-    const anio = Number(anioTexto);
-    const fecha = new Date(anio, mes - 1, dia);
-    if (fecha.getFullYear() !== anio || fecha.getMonth() !== mes - 1 || fecha.getDate() !== dia) return null;
-
-    return `${anioTexto}-${mesTexto}-${diaTexto}`;
+    return convertirFechaDDMMYYYYaISO(valor);
 }
 
 function calcularEdad(fechaISO) {
@@ -223,6 +209,81 @@ function cambiarPestanaPerfil(tab) {
     }
 }
 
+function renderizarAdvertenciasResumen(advertencias) {
+    const contenedor = document.getElementById('listaAdvertenciasResumen');
+    if (!contenedor) return;
+    if (!advertencias.length) {
+        contenedor.innerHTML = `
+            <div class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
+                <i class="fa-solid fa-circle-check mt-0.5 text-green-700" aria-hidden="true"></i>
+                <p class="text-xs font-semibold text-green-900">No tienes pendientes de carta, comprobantes ni datos obligatorios.</p>
+            </div>`;
+        return;
+    }
+
+    contenedor.innerHTML = advertencias.map(advertencia => `
+        <article class="flex flex-col gap-3 rounded-xl border ${advertencia.borde} ${advertencia.fondo} p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex min-w-0 items-start gap-3">
+                <i class="${advertencia.icono} mt-0.5" aria-hidden="true"></i>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold ${advertencia.tituloClase}">${escaparHtml(advertencia.titulo)}</h4>
+                    <p class="mt-1 text-xs ${advertencia.textoClase}">${escaparHtml(advertencia.detalle)}</p>
+                </div>
+            </div>
+            <button type="button" onclick="cambiarPestanaPerfil('${advertencia.tab}')"
+                class="shrink-0 rounded-lg border ${advertencia.botonClase} px-3 py-2 text-xs font-bold">
+                ${escaparHtml(advertencia.accion)}
+            </button>
+        </article>`).join('');
+}
+
+function actualizarBannerSaldoPortal(costoTotal, totalAprobado, errorPagos) {
+    const banner = document.getElementById('bannerSaldoPortal');
+    const icono = document.getElementById('iconoSaldoPortal');
+    const titulo = document.getElementById('tituloSaldoPortal');
+    const texto = document.getElementById('textoSaldoPortal');
+    const boton = document.getElementById('btnSaldoPortal');
+    if (!banner || !icono || !titulo || !texto || !boton) return;
+
+    banner.classList.remove('border-green-200', 'bg-green-50', 'border-amber-300', 'bg-amber-50', 'border-gray-300', 'bg-gray-50');
+    if (errorPagos) {
+        banner.classList.add('border-gray-300', 'bg-gray-50');
+        icono.className = 'fa-solid fa-circle-exclamation mt-0.5 text-xl text-gray-600';
+        titulo.className = 'font-bold text-gray-900';
+        titulo.textContent = 'No se pudo verificar tu saldo';
+        texto.className = 'mt-1 text-xs text-gray-700';
+        texto.textContent = 'Revisa tu historial de pagos e inténtalo nuevamente más tarde.';
+        boton.textContent = 'Ver historial';
+        boton.className = 'shrink-0 rounded-xl bg-gray-800 px-4 py-2.5 text-xs font-bold text-white';
+        boton.onclick = () => cambiarPestanaPerfil('historial');
+        return;
+    }
+
+    const saldo = Math.max(0, Number(costoTotal) - Number(totalAprobado));
+    if (saldo > 0) {
+        banner.classList.add('border-amber-300', 'bg-amber-50');
+        icono.className = 'fa-solid fa-wallet mt-0.5 text-xl text-amber-700';
+        titulo.className = 'font-bold text-amber-900';
+        titulo.textContent = `Aún tienes un saldo pendiente de Bs ${saldo.toFixed(2)}`;
+        texto.className = 'mt-1 text-xs text-amber-900';
+        texto.textContent = 'Solo se descuentan los pagos aprobados. Los comprobantes en revisión todavía no se cuentan como abonados.';
+        boton.textContent = 'Subir comprobante';
+        boton.className = 'shrink-0 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-800';
+        boton.onclick = () => cambiarPestanaPerfil('pago');
+        return;
+    }
+
+    banner.classList.add('border-green-200', 'bg-green-50');
+    icono.className = 'fa-solid fa-circle-check mt-0.5 text-xl text-green-700';
+    titulo.className = 'font-bold text-green-900';
+    titulo.textContent = '¡Pagaste la totalidad de tu inscripción!';
+    texto.className = 'mt-1 text-xs text-green-800';
+    texto.textContent = 'Tu saldo actual es Bs 0.00. Puedes consultar el detalle en tu historial de pagos.';
+    boton.textContent = 'Ver historial';
+    boton.className = 'shrink-0 rounded-xl bg-green-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-green-800';
+    boton.onclick = () => cambiarPestanaPerfil('historial');
+}
+
 function establecerPortalSidebarVisible(visible) {
     const workspace = document.getElementById('portalWorkspace');
     const main = document.querySelector('.portal-main');
@@ -255,13 +316,13 @@ function regresarInicio() {
     document.getElementById('inputCI').value = '';
     document.getElementById('inputPasswordCapitan').value = '';
     document.getElementById('secPerfil').classList.add('hidden');
+    document.getElementById('secCronogramaPublico')?.classList.add('hidden');
+    document.getElementById('listaCronogramaPublico')?.replaceChildren();
     establecerPortalSidebarVisible(false);
     document.getElementById('btnTogglePortalSidebar').classList.add('hidden');
     document.getElementById('btnTabCapitan').classList.add('hidden');
-    document.getElementById('seccionSubirFotoPerfil').classList.remove('hidden');
     cambiarPestanaPerfil('carta');
     document.getElementById('secBusqueda').classList.remove('hidden');
-    document.getElementById('secReglasCampamento').classList.remove('hidden');
     document.getElementById('btnNavAdmin').classList.remove('hidden');
     document.getElementById('btnNavInicio').classList.add('hidden');
 }
@@ -315,14 +376,13 @@ async function buscarCampamentista() {
         }
 
         mensaje.classList.add('hidden');
-        document.getElementById('secReglasCampamento').classList.add('hidden');
-        document.getElementById('seccionSubirFotoPerfil').classList.add('hidden');
         document.getElementById('btnTabCapitan').classList.remove('hidden');
         usuarioActual = inscrito;
         await cargarTiposInscripcionPublicos();
         await cargarPerfil();
+        await cargarCronogramaPublico();
         await inicializarPortalCapitan(acceso.data, ciInput);
-        cambiarPestanaPerfil('capitan');
+        cambiarPestanaPerfil(acceso.data.debe_cambiar_password ? 'capitan' : 'inicio');
         return;
     }
 
@@ -347,9 +407,10 @@ async function buscarCampamentista() {
     }
 
     mensaje.classList.add('hidden');
-    document.getElementById('seccionSubirFotoPerfil').classList.remove('hidden');
     usuarioActual = inscrito;
     await cargarPerfil();
+    await cargarCronogramaPublico();
+    cambiarPestanaPerfil('inicio');
 }
 
 async function cargarPerfil() {
@@ -361,14 +422,6 @@ async function cargarPerfil() {
 
     document.getElementById('btnNavAdmin').classList.add('hidden');
     document.getElementById('btnNavInicio').classList.remove('hidden');
-
-    const incompleto = !usuarioActual.telefono || !usuarioActual.fecha_nacimiento || !usuarioActual.talla_polera ||
-        !usuarioActual.contacto_emergencia || typeof usuarioActual.sabe_nadar !== 'boolean';
-    if (incompleto) {
-        document.getElementById('alertaPerfilIncompleto').classList.remove('hidden');
-    } else {
-        document.getElementById('alertaPerfilIncompleto').classList.add('hidden');
-    }
 
     document.getElementById('usrNombre').value = usuarioActual.nombre_completo || '';
     const fotoPerfil = document.getElementById('fotoPerfilCampamentista');
@@ -403,11 +456,19 @@ async function cargarPerfil() {
     document.getElementById('usrAlergias').value = usuarioActual.alergias_medicina || '';
 
     document.getElementById('lblEquipo').innerText = usuarioActual.equipo || 'Sin Asignar';
+    await Promise.all([
+        cargarLogoEquipoPortal(usuarioActual.equipo),
+        cargarPlantillaCartaPortal()
+    ]);
 
+    const seccionMenor = document.getElementById('secMenorEdad');
+    seccionMenor.classList.toggle('hidden', !usuarioActual.es_menor);
     if (usuarioActual.es_menor) {
-        document.getElementById('secMenorEdad').classList.remove('hidden');
         document.getElementById('usrTutorNombre').value = usuarioActual.tutor_nombre || '';
         document.getElementById('usrTutorTel').value = usuarioActual.tutor_telefono || '';
+    } else {
+        document.getElementById('usrTutorNombre').value = '';
+        document.getElementById('usrTutorTel').value = '';
     }
 
     const contAlerta = document.getElementById('alertaCartaContenedor');
@@ -461,35 +522,54 @@ async function cargarPerfil() {
         document.getElementById('btnSubirCarta').disabled = false;
     }
 
-    const { data: pagos } = await db.from('pagos').select('*').eq('inscrito_id', usuarioActual.id);
-
+    let pagos = [];
+    let errorPagos = null;
+    try {
+        const resultadoPagos = await db.from('pagos').select('*').eq('inscrito_id', usuarioActual.id);
+        pagos = resultadoPagos.data || [];
+        errorPagos = resultadoPagos.error;
+    } catch (error) {
+        errorPagos = error;
+    }
+    if (errorPagos) {
+        console.error('Error cargando los pagos del campamentista:', errorPagos);
+    }
     let totalAprobado = 0;
     let tienePagoPendiente = false;
 
     const tbody = document.getElementById('tblHistorialPagos');
-    tbody.innerHTML = '';
+    if (errorPagos) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-3 text-center text-red-700">No se pudo cargar el historial de pagos. Inténtalo nuevamente.</td></tr>';
+    } else {
+        tbody.innerHTML = '';
+        pagos.forEach(p => {
+            if (p.estado === 'Aprobado') totalAprobado += Number(p.monto);
+            if (p.estado === 'Pendiente') tienePagoPendiente = true;
 
-    (pagos || []).forEach(p => {
-        if (p.estado === 'Aprobado') totalAprobado += Number(p.monto);
-        if (p.estado === 'Pendiente') tienePagoPendiente = true;
-
-        let colorEstado = p.estado === 'Aprobado' ? 'bg-green-100 text-green-700' : (p.estado === 'Pendiente' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700');
-        const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
-        tbody.innerHTML += `
+            let colorEstado = p.estado === 'Aprobado' ? 'bg-green-100 text-green-700' : (p.estado === 'Pendiente' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700');
+            const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
+            tbody.innerHTML += `
   <tr>
-    <td class="p-2">${new Date(p.created_at || p.fecha).toLocaleDateString()} ${new Date(p.created_at || p.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+    <td class="p-2">${escaparHtml(formatearFechaHora24(p.created_at || p.fecha))}</td>
     <td class="p-2 font-bold">Bs ${escaparHtml(p.monto)}</td>
     <td class="p-2">${comprobanteUrl ? `<a href="${escaparHtml(comprobanteUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-bold">Ver Foto</a>` : 'Sin archivo'}</td>
     <td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${colorEstado}">${escaparHtml(p.estado)}</span></td>
   </tr>`;
-    });
+        });
+    }
 
     const btnEnviarComprobante = document.getElementById('btnEnviarComprobante');
     const msgPagoBloqueado = document.getElementById('msgPagoBloqueado');
 
-    if (tienePagoPendiente) {
+    if (errorPagos) {
         btnEnviarComprobante.disabled = true;
         btnEnviarComprobante.classList.add('opacity-50', 'cursor-not-allowed');
+        msgPagoBloqueado.textContent = 'No se pudo verificar el estado de tus pagos. Inténtalo nuevamente antes de enviar otro comprobante.';
+        msgPagoBloqueado.classList.remove('hidden');
+    } else if (tienePagoPendiente) {
+        btnEnviarComprobante.disabled = true;
+        btnEnviarComprobante.classList.add('opacity-50', 'cursor-not-allowed');
+        msgPagoBloqueado.textContent = 'Tienes un abono pendiente de revisión por el tesorero. Podrás subir otro pago cuando este sea procesado.';
         msgPagoBloqueado.classList.remove('hidden');
     } else {
         btnEnviarComprobante.disabled = false;
@@ -505,29 +585,213 @@ async function cargarPerfil() {
             costoTotal = usuarioActual.tipos_inscripcion.precio || 0;
         }
     }
+    costoTotal = Number(costoTotal) || 0;
 
     document.getElementById('lblCosto').innerText = `Bs ${costoTotal}`;
-    document.getElementById('lblAbonado').innerText = `Bs ${totalAprobado}`;
-    document.getElementById('lblSaldo').innerText = `Bs ${costoTotal - totalAprobado}`;
+    document.getElementById('lblAbonado').innerText = errorPagos ? 'No disponible' : `Bs ${totalAprobado}`;
+    document.getElementById('lblSaldo').innerText = errorPagos ? 'No disponible' : `Bs ${Math.max(0, costoTotal - totalAprobado)}`;
+
+    const estilosAdvertencia = {
+        alerta: {
+            borde: 'border-amber-200', fondo: 'bg-amber-50', icono: 'fa-solid fa-triangle-exclamation text-amber-700',
+            tituloClase: 'text-amber-900', textoClase: 'text-amber-900',
+            botonClase: 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+        },
+        error: {
+            borde: 'border-red-200', fondo: 'bg-red-50', icono: 'fa-solid fa-circle-exclamation text-red-700',
+            tituloClase: 'text-red-900', textoClase: 'text-red-900',
+            botonClase: 'border-red-300 bg-white text-red-900 hover:bg-red-100'
+        },
+        info: {
+            borde: 'border-blue-200', fondo: 'bg-blue-50', icono: 'fa-solid fa-clock text-blue-700',
+            tituloClase: 'text-blue-900', textoClase: 'text-blue-900',
+            botonClase: 'border-blue-300 bg-white text-blue-900 hover:bg-blue-100'
+        }
+    };
+    const advertencias = [];
+    const agregarAdvertencia = (titulo, detalle, tab, accion, estilo = 'alerta') => {
+        advertencias.push({ titulo, detalle, tab, accion, ...estilosAdvertencia[estilo] });
+    };
+
+    if (estado === 'En Revisión') {
+        agregarAdvertencia('Carta en revisión', 'La administración todavía debe revisar tu carta de compromiso.', 'carta', 'Ver carta', 'info');
+    } else if (estado === 'Rechazada') {
+        agregarAdvertencia('Carta observada o rechazada', 'Sube una nueva copia firmada y legible para que vuelva a ser revisada.', 'carta', 'Actualizar carta', 'error');
+    } else if (estado === 'Aprobada' && !usuarioActual.carta_compromiso_url) {
+        agregarAdvertencia('Documento de carta no disponible', 'La carta figura como aprobada, pero no se encontró el archivo adjunto. Contacta a administración si no puedes resolverlo.', 'carta', 'Revisar carta', 'error');
+    } else if (estado !== 'Aprobada') {
+        agregarAdvertencia('Falta tu carta de compromiso', 'Adjunta tu carta firmada para completar la inscripción.', 'carta', 'Subir carta');
+    }
+
+    if (errorPagos) {
+        agregarAdvertencia('No se pudo verificar tus comprobantes', 'El historial no está disponible en este momento. Inténtalo nuevamente más tarde.', 'historial', 'Ver historial', 'error');
+    } else {
+        const pagosPendientes = pagos.filter(pago => pago.estado === 'Pendiente');
+        const pagosObservados = pagos.filter(pago => !['Aprobado', 'Pendiente'].includes(pago.estado));
+        if (pagosPendientes.length) {
+            agregarAdvertencia(
+                pagosPendientes.length === 1 ? 'Comprobante en revisión' : 'Comprobantes en revisión',
+                `${pagosPendientes.length} ${pagosPendientes.length === 1 ? 'comprobante está pendiente' : 'comprobantes están pendientes'} de revisión por tesorería.`,
+                'historial',
+                'Ver historial',
+                'info'
+            );
+        }
+        if (pagosObservados.length && Math.max(0, costoTotal - totalAprobado) > 0) {
+            agregarAdvertencia(
+                pagosObservados.length === 1 ? 'Comprobante observado' : 'Comprobantes observados',
+                `${pagosObservados.length} ${pagosObservados.length === 1 ? 'pago fue observado o rechazado' : 'pagos fueron observados o rechazados'}. Revisa el motivo en tu historial y vuelve a enviar el comprobante si corresponde.`,
+                'historial',
+                'Revisar pagos',
+                'error'
+            );
+        }
+        if (!pagos.length && costoTotal > 0) {
+            agregarAdvertencia('Aún no registras comprobantes', 'Si ya realizaste un pago, envía el comprobante para que tesorería pueda revisarlo.', 'pago', 'Subir comprobante');
+        }
+    }
+
+    const datosFaltantes = [];
+    if (!usuarioActual.foto_perfil_url) datosFaltantes.push('foto de perfil');
+    if (!String(usuarioActual.telefono || '').trim()) datosFaltantes.push('teléfono');
+    if (!usuarioActual.fecha_nacimiento) datosFaltantes.push('fecha de nacimiento');
+    if (!String(usuarioActual.talla_polera || '').trim()) datosFaltantes.push('talla de polera');
+    if (!String(usuarioActual.contacto_emergencia || '').trim()) datosFaltantes.push('contacto de emergencia');
+    if (typeof usuarioActual.sabe_nadar !== 'boolean') datosFaltantes.push('respuesta sobre natación');
+    if (usuarioActual.es_menor) {
+        if (!String(usuarioActual.tutor_nombre || '').trim()) datosFaltantes.push('nombre del tutor');
+        if (!String(usuarioActual.tutor_telefono || '').trim()) datosFaltantes.push('teléfono del tutor');
+    }
+    if (datosFaltantes.length) {
+        agregarAdvertencia(
+            'Faltan datos personales obligatorios',
+            `Completa: ${datosFaltantes.join(', ')}.`,
+            'datos',
+            'Completar mis datos'
+        );
+    }
+
+    renderizarAdvertenciasResumen(advertencias);
+    actualizarBannerSaldoPortal(costoTotal, totalAprobado, errorPagos);
 
     // CONTROL DE BLOQUEO DE EDICIÓN DE DATOS
-    const { data: edicion } = await db.from('solicitudes_edicion').select('*').eq('inscrito_id', usuarioActual.id).eq('estado', 'Pendiente').maybeSingle();
+    let edicion = null;
+    let errorEdicion = null;
+    try {
+        const resultadoEdicion = await db.from('solicitudes_edicion')
+            .select('*')
+            .eq('inscrito_id', usuarioActual.id)
+            .eq('estado', 'Pendiente')
+            .maybeSingle();
+        edicion = resultadoEdicion.data;
+        errorEdicion = resultadoEdicion.error;
+    } catch (error) {
+        errorEdicion = error;
+    }
     const btnEdit = document.getElementById('btnHabilitarEdicion');
     const badgeEdic = document.getElementById('badgeEdicion');
+    const panelCambio = document.getElementById('panelCambioPendiente');
+    const tituloCambio = panelCambio.querySelector('h4');
+    const descripcionCambio = panelCambio.querySelector('p');
 
-    if (edicion) {
+    if (errorEdicion) {
+        console.error('Error verificando solicitudes de edición pendientes:', errorEdicion);
+        badgeEdic.textContent = 'No se pudo verificar el estado de edición';
+        badgeEdic.classList.remove('hidden');
+        btnEdit.disabled = true;
+        btnEdit.classList.add('opacity-50', 'cursor-not-allowed');
+        tituloCambio.textContent = 'No se pudo verificar el estado de edición';
+        descripcionCambio.textContent = 'Inténtalo nuevamente antes de enviar otra solicitud de actualización.';
+        document.getElementById('listaCambiosPendientes').textContent = '';
+        panelCambio.classList.remove('hidden');
+        deshabilitarFormularioPerfil();
+    } else if (edicion) {
+        badgeEdic.textContent = '🔒 Edición Bloqueada (Cambio en Revisión)';
         badgeEdic.classList.remove('hidden');
         btnEdit.disabled = true;
         btnEdit.classList.add('opacity-50', 'cursor-not-allowed');
         btnEdit.title = 'Ya tienes una solicitud de modificación en revisión por los administradores.';
+        tituloCambio.textContent = 'Modificación en revisión';
+        descripcionCambio.textContent = 'No puedes enviar otra solicitud hasta que esta sea aprobada o rechazada. Así quedarían los datos si se aprueba:';
         mostrarCambiosPendientes(edicion);
         deshabilitarFormularioPerfil();
     } else {
+        badgeEdic.textContent = '🔒 Edición Bloqueada (Cambio en Revisión)';
         badgeEdic.classList.add('hidden');
         btnEdit.disabled = false;
         btnEdit.classList.remove('opacity-50', 'cursor-not-allowed');
-        document.getElementById('panelCambioPendiente').classList.add('hidden');
+        btnEdit.removeAttribute('title');
+        tituloCambio.textContent = 'Modificación en revisión';
+        descripcionCambio.textContent = 'No puedes enviar otra solicitud hasta que esta sea aprobada o rechazada. Así quedarían los datos si se aprueba:';
+        panelCambio.classList.add('hidden');
     }
+}
+
+async function cargarPlantillaCartaPortal() {
+    const estado = document.getElementById('estadoPlantillaCartaPortal');
+    const enlace = document.getElementById('btnDescargarPlantillaCartaPortal');
+    if (!estado || !enlace) return;
+    enlace.classList.add('hidden');
+    enlace.removeAttribute('href');
+    let resultado;
+    try {
+        resultado = await db.rpc('jc_cartas_plantillas_publicas');
+    } catch (error) {
+        console.error('Error consultando plantillas de cartas:', error);
+        estado.textContent = 'No se pudo consultar la plantilla. Inténtalo nuevamente más tarde.';
+        return;
+    }
+    const { data, error } = resultado;
+    if (error) {
+        console.error('Error consultando plantillas de cartas:', error);
+        estado.textContent = 'No se pudo consultar la plantilla. Inténtalo nuevamente más tarde.';
+        return;
+    }
+
+    const categoria = usuarioActual?.es_menor ? 'menores' : 'mayores';
+    const plantilla = data?.[categoria];
+    const url = plantilla?.habilitada ? urlArchivoSegura(plantilla.url) : '';
+    if (!url) {
+        estado.textContent = 'La plantilla correspondiente a tu edad todavía no está disponible para descarga.';
+        return;
+    }
+
+    enlace.href = url;
+    enlace.download = `carta-compromiso-${categoria}.pdf`;
+    enlace.classList.remove('hidden');
+    estado.textContent = 'Descarga la plantilla, fírmala y súbela para que administración pueda revisarla.';
+}
+
+async function cargarLogoEquipoPortal(equipo) {
+    const imagen = document.getElementById('logoEquipoPortalCampamentista');
+    const icono = document.getElementById('iconoEquipoPortal');
+    if (!imagen || !icono) return;
+    imagen.classList.add('hidden');
+    imagen.removeAttribute('src');
+    icono.classList.remove('hidden');
+    if (!equipo || equipo === 'Sin Asignar') return;
+
+    let resultado;
+    try {
+        resultado = await db.rpc('jc_equipos_logos_publicos');
+    } catch (error) {
+        console.error('Error consultando logo del equipo:', error);
+        return;
+    }
+    const { data, error } = resultado;
+    if (error) {
+        console.error('Error consultando logo del equipo:', error);
+        return;
+    }
+    const nombreEquipo = String(equipo).trim().toLocaleLowerCase('es');
+    const registro = (Array.isArray(data) ? data : []).find(item =>
+        String(item.equipo || '').trim().toLocaleLowerCase('es') === nombreEquipo);
+    const url = urlArchivoSegura(registro?.logo_url);
+    if (!url) return;
+
+    imagen.src = url;
+    imagen.classList.remove('hidden');
+    icono.classList.add('hidden');
 }
 
 function mostrarCambiosPendientes(edicion) {
@@ -680,21 +944,39 @@ async function subirCartaCompromiso() {
     let file = await optimizarYComprimirImagen(archivoOriginal);
     const fileName = `carta_${nombreArchivoAleatorio(file)}`;
 
-    const { data: uploadData, error: uploadErr } = await db.storage.from('cartas').upload(fileName, file);
+    let resultadoSubida;
+    try {
+        resultadoSubida = await db.storage.from('cartas').upload(fileName, file);
+    } catch (error) {
+        console.error('Error subiendo carta de compromiso:', error);
+        return alert(`No se pudo subir la carta: ${error.message}`);
+    }
+    const { error: uploadErr } = resultadoSubida;
     if (uploadErr) return alert('Error al subir carta: ' + uploadErr.message);
 
     const { data: urlData } = db.storage.from('cartas').getPublicUrl(fileName);
 
-    await db.from('inscritos').update({
-        carta_compromiso_url: urlData.publicUrl,
-        estado_carta: 'En Revisión'
-    }).eq('id', usuarioActual.id);
+    let resultadoActualizacion;
+    try {
+        resultadoActualizacion = await db.from('inscritos').update({
+            carta_compromiso_url: urlData.publicUrl,
+            estado_carta: 'En Revisión'
+        }).eq('id', usuarioActual.id).select('id').maybeSingle();
+    } catch (error) {
+        console.error('Error guardando la carta de compromiso:', error);
+        return alert(`La carta se subió, pero no se pudo guardar en el perfil: ${error.message}`);
+    }
+    if (resultadoActualizacion.error || !resultadoActualizacion.data) {
+        const error = resultadoActualizacion.error;
+        console.error('Error guardando la carta de compromiso:', error || 'No se encontró el perfil actualizado.');
+        return alert(`La carta se subió, pero no se pudo guardar en el perfil: ${error?.message || 'No se encontró el registro actualizado.'}`);
+    }
 
     usuarioActual.carta_compromiso_url = urlData.publicUrl;
     usuarioActual.estado_carta = 'En Revisión';
 
     alert('Carta de compromiso subida. Ha quedado en revisión.');
-    cargarPerfil();
+    await cargarPerfil();
 }
 
 async function subirComprobante() {
@@ -710,20 +992,38 @@ async function subirComprobante() {
     let file = await optimizarYComprimirImagen(archivoOriginal);
     const fileName = `pago_${nombreArchivoAleatorio(file)}`;
 
-    const { data: uploadData, error: uploadErr } = await db.storage.from('comprobantes').upload(fileName, file);
+    let resultadoSubida;
+    try {
+        resultadoSubida = await db.storage.from('comprobantes').upload(fileName, file);
+    } catch (error) {
+        console.error('Error subiendo comprobante de pago:', error);
+        return alert(`No se pudo subir el comprobante: ${error.message}`);
+    }
+    const { error: uploadErr } = resultadoSubida;
     if (uploadErr) return alert('Error al subir comprobante: ' + uploadErr.message);
 
     const { data: urlData } = db.storage.from('comprobantes').getPublicUrl(fileName);
 
-    await db.from('pagos').insert([{
-        inscrito_id: usuarioActual.id,
-        monto: monto,
-        comprobante_url: urlData.publicUrl,
-        observaciones: document.getElementById('pagoObs').value
-    }]);
+    let resultadoPago;
+    try {
+        resultadoPago = await db.from('pagos').insert([{
+            inscrito_id: usuarioActual.id,
+            monto: monto,
+            comprobante_url: urlData.publicUrl,
+            observaciones: document.getElementById('pagoObs').value
+        }]).select('id').single();
+    } catch (error) {
+        console.error('Error registrando comprobante de pago:', error);
+        return alert(`El archivo se subió, pero no se pudo registrar el pago: ${error.message}`);
+    }
+    if (resultadoPago.error || !resultadoPago.data) {
+        const error = resultadoPago.error;
+        console.error('Error registrando comprobante de pago:', error || 'No se recibió el pago creado.');
+        return alert(`El archivo se subió, pero no se pudo registrar el pago: ${error?.message || 'No se recibió confirmación del registro.'}`);
+    }
 
     alert('Comprobante enviado exitosamente a Tesorería para verificación.');
-    cargarPerfil();
+    await cargarPerfil();
 }
 
 async function abrirModalAyuda() {

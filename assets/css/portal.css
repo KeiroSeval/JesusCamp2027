@@ -159,6 +159,13 @@ textarea {
     max-width: 100%;
 }
 
+select {
+    -webkit-appearance: menulist;
+    appearance: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
 input[type="checkbox"],
 input[type="radio"] {
     width: 1.125rem;
@@ -183,9 +190,17 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
     outline: 3px solid #f59e0b;
     outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-sidebar,
+    .portal-sidebar__button {
+        transition: none;
+    }
 }
 
 @media (max-width: 767px) {

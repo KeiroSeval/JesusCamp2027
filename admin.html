@@ -95,6 +95,11 @@
                         class="tab-btn bg-gray-900 text-white text-xs font-bold px-4 py-2 rounded-xl transition">
                         <i class="fa-solid fa-clock-rotate-left mr-1"></i><span class="tab-label">Pendientes</span>
                     </button>
+                    <button id="navCartas" title="Cartas de compromiso" aria-label="Cartas de compromiso"
+                        onclick="cambiarPestana('cartas')"
+                        class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
+                        <i class="fa-solid fa-file-signature mr-1"></i><span class="tab-label">Cartas</span>
+                    </button>
                     <button id="navInscritos" title="Lista de Inscritos y Staff" aria-label="Lista de Inscritos y Staff"
                         onclick="cambiarPestana('inscritos')"
                         class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
@@ -128,12 +133,6 @@
                                 <i class="fa-solid fa-list-check"></i><span>Actividades</span>
                             </button>
                             <div id="competenciasActividadNav" class="space-y-1"></div>
-                            <button type="button" data-vista="futbol" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('futbol')">
-                                <i class="fa-solid fa-futbol"></i><span>Campeonato de fútbol</span>
-                            </button>
-                            <button type="button" data-vista="voley" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('voley')">
-                                <i class="fa-solid fa-volleyball"></i><span>Campeonato de vóley</span>
-                            </button>
                             <button type="button" data-vista="sanciones" class="competencia-subnav-btn" onclick="cambiarVistaCompetencias('sanciones')">
                                 <i class="fa-solid fa-scale-balanced"></i><span>Sanciones y premios</span>
                             </button>
@@ -172,10 +171,10 @@
                         <i class="fa-solid fa-book-open mr-1"></i>
                         <span class="tab-label">Reglas y recomendaciones</span>
                     </button>
-                    <button id="navCapitanes" title="Capitanes de equipo" aria-label="Capitanes de equipo"
+                    <button id="navCapitanes" title="Administración de equipos y capitanes" aria-label="Administración de equipos y capitanes"
                         onclick="cambiarPestana('capitanes')"
                         class="tab-btn bg-white text-gray-600 hover:bg-gray-100 text-xs font-bold px-4 py-2 rounded-xl transition border border-gray-200">
-                        <i class="fa-solid fa-user-tie mr-1"></i><span class="tab-label">Capitanes</span>
+                        <i class="fa-solid fa-shield-halved mr-1"></i><span class="tab-label">Equipos</span>
                     </button>
                     <button id="navParticipantes" title="Participantes por actividad" aria-label="Participantes por actividad"
                         onclick="cambiarPestana('participantes')"
@@ -303,26 +302,81 @@
                         </div>
                     </div>
 
-                    <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-                        <h3 class="font-bold text-gray-800 text-base mb-4 flex items-center gap-2">
-                            <i class="fa-solid fa-file-signature text-indigo-600"></i> Cartas de Compromiso Pendientes
-                        </h3>
-                        <div class="overflow-x-auto">
+                </div>
+
+                <div id="tabCartas" class="tab-content hidden space-y-6">
+                    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <div>
+                            <h3 class="font-bold text-gray-900"><i class="fa-solid fa-file-pdf mr-2 text-indigo-600"></i>Plantillas descargables</h3>
+                            <p class="mt-1 text-xs text-gray-600">Carga un PDF para mayores y otro para menores. Cada plantilla tiene su propio control de disponibilidad en el portal.</p>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            <article class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                                <h4 class="text-sm font-bold text-gray-900">Carta para mayores de edad</h4>
+                                <p id="estadoPlantillaCartaMayores" class="mt-1 text-xs text-gray-600" role="status">No se ha cargado.</p>
+                                <a id="enlacePlantillaCartaMayores" class="mt-2 hidden text-xs font-bold text-indigo-700 underline" target="_blank" rel="noopener noreferrer">Ver PDF actual</a>
+                                <label class="mt-3 flex items-center gap-2 text-xs font-semibold text-gray-700">
+                                    <input id="habilitarPlantillaCartaMayores" type="checkbox" class="h-4 w-4 accent-indigo-700">
+                                    Permitir descargar en el portal
+                                </label>
+                                <label for="archivoPlantillaCartaMayores" class="mt-3 block text-xs font-bold text-gray-600">Subir o reemplazar PDF (máx. 10 MB)
+                                    <input id="archivoPlantillaCartaMayores" type="file" accept="application/pdf,.pdf" class="mt-1 block w-full text-xs">
+                                </label>
+                                <button id="btnGuardarPlantillaCartaMayores" type="button" onclick="guardarPlantillaCartaAdmin('mayores')" class="mt-3 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800">
+                                    Guardar plantilla
+                                </button>
+                            </article>
+                            <article class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                                <h4 class="text-sm font-bold text-gray-900">Carta para menores de edad</h4>
+                                <p id="estadoPlantillaCartaMenores" class="mt-1 text-xs text-gray-600" role="status">No se ha cargado.</p>
+                                <a id="enlacePlantillaCartaMenores" class="mt-2 hidden text-xs font-bold text-indigo-700 underline" target="_blank" rel="noopener noreferrer">Ver PDF actual</a>
+                                <label class="mt-3 flex items-center gap-2 text-xs font-semibold text-gray-700">
+                                    <input id="habilitarPlantillaCartaMenores" type="checkbox" class="h-4 w-4 accent-indigo-700">
+                                    Permitir descargar en el portal
+                                </label>
+                                <label for="archivoPlantillaCartaMenores" class="mt-3 block text-xs font-bold text-gray-600">Subir o reemplazar PDF (máx. 10 MB)
+                                    <input id="archivoPlantillaCartaMenores" type="file" accept="application/pdf,.pdf" class="mt-1 block w-full text-xs">
+                                </label>
+                                <button id="btnGuardarPlantillaCartaMenores" type="button" onclick="guardarPlantillaCartaAdmin('menores')" class="mt-3 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800">
+                                    Guardar plantilla
+                                </button>
+                            </article>
+                        </div>
+                        <p id="estadoPlantillasCartasAdmin" class="mt-3 text-xs" role="status" aria-live="polite"></p>
+                    </section>
+                    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <div class="flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-box-archive mr-2 text-indigo-600"></i>Cartas recibidas</h3>
+                                <p class="mt-1 text-xs text-gray-600">Historial de cartas nuevas y anteriores, incluidas las aprobadas y rechazadas.</p>
+                            </div>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <label for="buscarCartaAdmin" class="text-xs font-bold text-gray-600">Buscar
+                                    <input id="buscarCartaAdmin" type="search" oninput="renderizarCartasAdmin()" placeholder="Nombre o C.I." class="mt-1 w-full rounded-lg border p-2">
+                                </label>
+                                <label for="filtroEstadoCartaAdmin" class="text-xs font-bold text-gray-600">Estado
+                                    <select id="filtroEstadoCartaAdmin" onchange="renderizarCartasAdmin()" class="mt-1 w-full rounded-lg border p-2">
+                                        <option value="">Todos</option>
+                                        <option value="En Revisión">En revisión</option>
+                                        <option value="Aprobada">Aprobadas</option>
+                                        <option value="Rechazada">Rechazadas</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                        <p id="estadoCartasAdmin" class="mt-3 text-xs text-gray-600" role="status" aria-live="polite"></p>
+                        <div class="mt-3 overflow-x-auto">
                             <table class="w-full text-left text-xs text-gray-600">
-                                <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
+                                <thead class="bg-gray-50 text-gray-500 uppercase font-semibold">
                                     <tr>
-                                        <th class="p-2">Fecha Actualización</th>
-                                        <th class="p-2">C.I.</th>
-                                        <th class="p-2">Campamentista</th>
-                                        <th class="p-2">Célula</th>
-                                        <th class="p-2">Documento</th>
-                                        <th class="p-2 text-center">Acciones</th>
+                                        <th class="p-2">Registrada</th><th class="p-2">C.I.</th><th class="p-2">Campamentista</th>
+                                        <th class="p-2">Estado</th><th class="p-2">Documento</th><th class="p-2 text-center">Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody id="tblCartasPendientes" class="divide-y divide-gray-100"></tbody>
+                                <tbody id="tblCartasAdmin" class="divide-y divide-gray-100"></tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
 
                 <!-- PESTAÑA CAMPOS DE FORMULARIO & SCRIPTS SQL -->
@@ -407,12 +461,23 @@
                                     class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-xl border transition flex items-center gap-1">
                                     <i class="fa-solid fa-sliders"></i> Columnas
                                 </button>
+                                <button id="btnExportarInscritos" type="button" onclick="exportarInscritosCsv()"
+                                    class="rounded-xl border bg-white px-3 py-2 text-xs font-bold text-gray-700">
+                                    <i class="fa-solid fa-file-export mr-1"></i>Exportar CSV
+                                </button>
+                                <label id="btnImportarInscritos" for="archivoImportarInscritos"
+                                    class="cursor-pointer rounded-xl border bg-white px-3 py-2 text-xs font-bold text-gray-700">
+                                    <i class="fa-solid fa-file-import mr-1"></i>Importar CSV
+                                </label>
+                                <input id="archivoImportarInscritos" type="file" accept=".csv,text/csv"
+                                    class="hidden" onchange="prepararImportacionInscritos(this.files?.[0])">
                                 <button id="btnInscribirCampamentista" onclick="toggleFormulario('formContenedorCampamentista')"
                                     class="bg-green-600 hover:bg-green-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow flex items-center gap-1">
                                     <i class="fa-solid fa-plus"></i> Inscribir
                                 </button>
                             </div>
                         </div>
+                        <p class="mb-4 text-[11px] text-gray-500">Exporta primero para usar los encabezados CSV válidos. La importación crea registros nuevos por C.I. o actualiza los existentes; en actualizaciones, las celdas vacías no modifican el dato. Para crear, incluye C.I., nombre_completo y sabe_nadar.</p>
 
                         <div id="panelConfigColumnas"
                             class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4 text-xs space-y-3">
@@ -424,11 +489,14 @@
                                         class="p-1.5 border rounded-lg bg-white font-semibold">
                                         <option value="nombre_completo">Nombre Completo</option>
                                         <option value="ci">C.I.</option>
+                                        <option value="genero">Género</option>
+                                        <option value="fecha_nacimiento">Fecha de nacimiento</option>
                                         <option value="equipo">Equipo</option>
                                         <option value="tipo_inscripcion">Tipo de Inscripción</option>
                                         <option value="talla_polera">Talla de Polera</option>
                                         <option value="estado_carta">Estado de Carta</option>
                                         <option value="saldo">Saldo</option>
+                                        <option value="created_at">Fecha de registro</option>
                                     </select>
                                 </div>
                             </div>
@@ -442,6 +510,9 @@
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_nombre"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     Nombre</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" id="col_genero"
+                                        data-columna-inscritos onchange="actualizarColumnasInscritos()">
+                                    Género</label>
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_fecha"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()"> Fecha
                                     nac. / Edad</label>
@@ -454,6 +525,9 @@
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_saldo"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     Saldo</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" id="col_precio"
+                                        data-columna-inscritos onchange="actualizarColumnasInscritos()">
+                                    Precio personalizado</label>
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_equipo"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     Equipo</label>
@@ -490,8 +564,25 @@
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_carta"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     Carta</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" id="col_cartaDocumento"
+                                        data-columna-inscritos onchange="actualizarColumnasInscritos()">
+                                    Documento de carta</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" id="col_fechaRegistro"
+                                        data-columna-inscritos onchange="actualizarColumnasInscritos()">
+                                    Fecha de registro</label>
                             </div>
                         </div>
+
+                        <section id="vistaPreviaImportacionInscritos" class="hidden mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p id="estadoImportacionInscritos" class="text-xs font-semibold text-indigo-900" role="status"></p>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="cancelarImportacionInscritos()" class="rounded-lg bg-white px-3 py-2 text-xs font-bold text-gray-700">Cancelar</button>
+                                    <button id="btnConfirmarImportacionInscritos" type="button" onclick="confirmarImportacionInscritos()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Aplicar importación</button>
+                                </div>
+                            </div>
+                            <div id="tablaVistaPreviaImportacionInscritos" class="mt-3 overflow-x-auto"></div>
+                        </section>
 
                         <div id="formContenedorCampamentista"
                             class="hidden bg-gray-50 p-4 rounded-xl border border-gray-200 mb-6">
@@ -531,7 +622,7 @@
                                                 nacimiento (dd/mm/yyyy)</label>
                                             <input type="text" id="newFechaNac" placeholder="dd/mm/yyyy"
                                                 inputmode="numeric" maxlength="10"
-                                                oninput="calcularEdadDesdeFecha('newFechaNac', 'newEdadVal', 'newSecTutor')"
+                                                oninput="aplicarMascaraFechaDDMMYYYY(this); calcularEdadDesdeFecha('newFechaNac', 'newEdadVal', 'newSecTutor')"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
                                         <div>
@@ -689,10 +780,29 @@
                                     </div>
                                 </section>
 
+                                <section class="bg-white p-4 rounded-xl border border-indigo-200">
+                                    <label for="newPagoInicial" class="flex items-start gap-3 text-sm font-bold text-indigo-900">
+                                        <input type="checkbox" id="newPagoInicial" onchange="togglePagoInicialInscripcion(this)" class="mt-0.5 rounded text-indigo-600">
+                                        <span>Registrar un pago inicial con comprobante</span>
+                                    </label>
+                                    <p class="mt-1 ml-7 text-xs text-gray-600">El comprobante quedará pendiente de revisión; no se sumará al saldo aprobado hasta que administración lo revise.</p>
+                                    <div id="newPagoInicialCampos" class="hidden mt-4 grid grid-cols-1 gap-3 border-t border-indigo-100 pt-4 sm:grid-cols-2">
+                                        <label for="newPagoInicialMonto" class="text-xs font-bold text-gray-700">Monto recibido (Bs) *
+                                            <input id="newPagoInicialMonto" type="number" min="0.01" step="0.01" inputmode="decimal" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                                        </label>
+                                        <label for="newPagoInicialComprobante" class="text-xs font-bold text-gray-700">Comprobante (imagen o PDF, máximo 10 MB) *
+                                            <input id="newPagoInicialComprobante" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="mt-1 block w-full rounded-lg border bg-white p-2 text-xs">
+                                        </label>
+                                        <label for="newPagoInicialObs" class="text-xs font-bold text-gray-700 sm:col-span-2">Observaciones
+                                            <input id="newPagoInicialObs" type="text" maxlength="250" placeholder="Opcional" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
+                                        </label>
+                                    </div>
+                                </section>
+
                                 <div class="flex flex-col-reverse sm:flex-row justify-end gap-2">
                                     <button type="button" onclick="toggleFormulario('formContenedorCampamentista')"
                                         class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold text-sm px-5 py-2.5 rounded-xl">Cancelar</button>
-                                    <button type="submit"
+                                    <button id="btnGuardarInscripcionAdmin" type="submit"
                                         class="bg-green-600 hover:bg-green-700 text-white font-bold text-sm px-6 py-2.5 rounded-xl transition shadow">Guardar
                                         inscripción</button>
                                 </div>
@@ -821,10 +931,14 @@
                                 <div>
                                     <label
                                         class="text-[10px] font-bold text-gray-500 uppercase block mb-1">Campamentista:</label>
-                                    <select id="pagoAdminInscrito" onchange="verificarSaldoInscritoSelect(this.value)"
-                                        required class="p-2.5 border rounded-xl text-xs bg-white font-bold w-full">
-                                        <option value="">-- Seleccionar Campamentista --</option>
-                                    </select>
+                                    <input id="pagoAdminInscritoBusqueda" type="text" list="pagoAdminInscritosOpciones"
+                                        autocomplete="off" placeholder="Escribe el nombre del campamentista"
+                                        oninput="seleccionarInscritoPagoPorBusqueda(this.value)"
+                                        onchange="seleccionarInscritoPagoPorBusqueda(this.value)"
+                                        class="p-2.5 border rounded-xl text-xs bg-white font-bold w-full">
+                                    <datalist id="pagoAdminInscritosOpciones"></datalist>
+                                    <input type="hidden" id="pagoAdminInscrito">
+                                    <p id="pagoAdminSaldoEstado" class="mt-1 text-[10px] text-gray-500" role="status" aria-live="polite"></p>
                                 </div>
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">Monto
@@ -858,7 +972,9 @@
                             </form>
                         </div>
 
-                        <div id="tablaHistorialIngresos" class="overflow-x-auto">
+                        <details class="mt-4 rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar historial de ingresos</summary>
+                            <div id="tablaHistorialIngresos" class="overflow-x-auto p-2">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -872,7 +988,8 @@
                                 </thead>
                                 <tbody id="tblHistorialIngresos" class="divide-y divide-gray-100"></tbody>
                             </table>
-                        </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -913,7 +1030,9 @@
                             </form>
                         </div>
 
-                        <div id="tablaEgresos" class="overflow-x-auto">
+                        <details class="mt-4 rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar historial de egresos</summary>
+                            <div id="tablaEgresos" class="overflow-x-auto p-2">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -927,7 +1046,8 @@
                                 </thead>
                                 <tbody id="tblListaEgresos" class="divide-y divide-gray-100"></tbody>
                             </table>
-                        </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -1054,7 +1174,9 @@
                             </form>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <details class="rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar administradores registrados</summary>
+                            <div class="overflow-x-auto p-2">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -1067,7 +1189,8 @@
                                 </thead>
                                 <tbody id="tblListaAdmins" class="divide-y divide-gray-100"></tbody>
                             </table>
-                        </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -1137,7 +1260,7 @@
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permParticipantes"> Ver y editar listas de participantes</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
-                                            id="permCapitanes"> Gestionar capitanes y listas de equipo</label>
+                                            id="permCapitanes"> Administrar equipos, asignar capitanes y listas de participantes</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permCapitanesConfig"> Configurar datos visibles para capitanes (incluye sensibles)</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
@@ -1169,7 +1292,9 @@
                             </form>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <details class="rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar roles configurados</summary>
+                            <div class="overflow-x-auto p-2">
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
@@ -1180,7 +1305,8 @@
                                 </thead>
                                 <tbody id="tblListaRolesExistentes" class="divide-y divide-gray-100"></tbody>
                             </table>
-                        </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -1197,20 +1323,23 @@
                             </button>
                         </div>
 
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs text-gray-600">
-                                <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
-                                    <tr>
-                                        <th class="p-2">Fecha y Hora</th>
-                                        <th class="p-2">Administrador</th>
-                                        <th class="p-2">Módulo</th>
-                                        <th class="p-2">Acción / Revisión</th>
-                                        <th class="p-2">Detalles</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tblLogsAuditoria" class="divide-y divide-gray-100"></tbody>
-                            </table>
-                        </div>
+                        <details class="rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar los últimos 50 registros</summary>
+                            <div class="overflow-x-auto p-2">
+                                <table class="w-full text-left text-xs text-gray-600">
+                                    <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
+                                        <tr>
+                                            <th class="p-2">Fecha y Hora</th>
+                                            <th class="p-2">Administrador</th>
+                                            <th class="p-2">Módulo</th>
+                                            <th class="p-2">Acción / Revisión</th>
+                                            <th class="p-2">Detalles</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tblLogsAuditoria" class="divide-y divide-gray-100"></tbody>
+                                </table>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -1282,44 +1411,145 @@
                 </div>
 
                 <div id="tabCapitanes" class="tab-content hidden space-y-6">
-                    <section id="seccionConfigDatosCapitan" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
-                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-eye mr-2 text-indigo-600"></i>Información visible para capitanes</h3>
-                        <p class="mt-1 text-xs text-gray-600">El nombre siempre es visible. Puedes elegir cualquier campo del registro. Los campos sensibles están ocultos por defecto; compartirlos permite que todos los capitanes del equipo los consulten.</p>
-                        <div id="camposVisiblesCapitan" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
-                        <button type="button" onclick="guardarCamposCapitan()" class="mt-4 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800">Guardar configuración</button>
-                        <p id="estadoConfigCamposCapitan" class="mt-2 text-xs" role="status"></p>
-                    </section>
-                    <section id="seccionGestionCapitanes" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <section id="resumenCapitanesConfigurados" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h3 class="font-bold text-gray-900">Asignación de capitanes</h3>
-                                <p class="mt-1 text-xs text-gray-500">Solo un varón y una mujer por equipo. La contraseña inicial es el carnet y se cambia en el primer ingreso.</p>
+                                <h3 class="font-bold text-gray-900"><i class="fa-solid fa-user-tie mr-2 text-indigo-600"></i>Capitanes configurados</h3>
+                                <p id="estadoResumenCapitanes" class="mt-1 text-xs text-gray-500" role="status">Cargando capitanes...</p>
                             </div>
-                            <button type="button" onclick="cargarCapitanesAdmin()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar</button>
+                            <span id="cantidadCapitanesConfigurados" class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800">0</span>
                         </div>
-                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <label class="text-xs font-bold text-gray-600">Buscar por nombre
-                                <input id="filtroNombreCapitan" type="search" oninput="filtrarCapitanesAdmin()" placeholder="Nombre del campamentista" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
-                            </label>
-                            <label class="text-xs font-bold text-gray-600">Género
-                                <select id="filtroGeneroCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
-                                    <option value="">Todos</option>
-                                    <option value="varon">Varón</option>
-                                    <option value="mujer">Mujer</option>
-                                    <option value="sin_registrar">Sin registrar / no válido</option>
-                                </select>
-                            </label>
-                            <label class="text-xs font-bold text-gray-600">Habilitación
-                                <select id="filtroHabilitadoCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
-                                    <option value="">Todos</option>
-                                    <option value="si">Cumplen requisitos</option>
-                                    <option value="no">No cumplen / cupo ocupado</option>
-                                </select>
-                            </label>
-                        </div>
-                        <p id="estadoCapitanesAdmin" class="mt-3 text-xs" role="status"></p>
-                        <div id="listaCapitanesAdmin" class="mt-3 space-y-2"></div>
+                        <div id="listaCapitanesConfigurados" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"></div>
                     </section>
+
+                    <details id="seccionGestionEquiposAdmin" class="rounded-2xl border border-indigo-200 bg-white shadow-sm">
+                        <summary class="cursor-pointer rounded-2xl px-5 py-4 text-sm font-bold text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+                            <i class="fa-solid fa-people-arrows-left-right mr-2 text-indigo-600"></i>Administración de equipos
+                            <span class="mt-1 block text-xs font-normal text-gray-600">Despliega para asignar o mover una o varias personas entre equipos.</span>
+                        </summary>
+                        <div class="border-t border-indigo-100 p-5">
+                            <p class="mb-4 text-xs text-gray-600">El personal del staff no aparece en esta lista.</p>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button type="button" onclick="seleccionarPersonasEquipoAdmin()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">Seleccionar filtrados</button>
+                                <button type="button" onclick="limpiarSeleccionEquipoAdmin()" class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50">Limpiar selección</button>
+                            </div>
+                            <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <label for="filtroPersonaEquipoAdmin" class="text-xs font-bold text-gray-600">Buscar persona
+                                    <input id="filtroPersonaEquipoAdmin" type="search" oninput="renderizarListaPersonasEquipoAdmin()" placeholder="Nombre, género o equipo" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                                </label>
+                                <label for="filtroEquipoActualAdmin" class="text-xs font-bold text-gray-600">Filtrar por equipo actual
+                                    <select id="filtroEquipoActualAdmin" onchange="renderizarListaPersonasEquipoAdmin()" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                                        <option value="">Todos los equipos</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-indigo-50 p-4 md:grid-cols-[minmax(12rem,1fr)_auto] md:items-end">
+                                <label for="destinoEquipoAdmin" class="text-xs font-bold text-indigo-900">Equipo de destino
+                                    <select id="destinoEquipoAdmin" onchange="actualizarDestinoEquipoAdmin()" class="mt-1 w-full rounded-lg border border-indigo-200 bg-white p-2.5 font-normal">
+                                        <option value="">Selecciona un equipo</option>
+                                    </select>
+                                </label>
+                                <label id="campoNuevoEquipoDestinoAdmin" for="nuevoEquipoDestinoAdmin" class="hidden text-xs font-bold text-indigo-900">Nombre del nuevo equipo
+                                    <input id="nuevoEquipoDestinoAdmin" type="text" maxlength="80" autocomplete="off" placeholder="Escribe el nombre del equipo" class="mt-1 w-full rounded-lg border border-indigo-200 bg-white p-2.5 font-normal">
+                                </label>
+                                <button type="button" onclick="moverSeleccionEquipoAdmin()" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-800">
+                                    <i class="fa-solid fa-arrow-right-arrow-left mr-1"></i>Asignar seleccionados
+                                </button>
+                                <p id="estadoGestionEquiposAdmin" class="text-xs text-indigo-900 md:col-span-2" role="status" aria-live="polite"></p>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between gap-3">
+                                <p class="text-xs text-gray-500">Seleccionados: <strong id="cantidadSeleccionadosEquipoAdmin">0</strong></p>
+                                <p id="estadoListaPersonasEquipoAdmin" class="text-xs text-gray-500" role="status"></p>
+                            </div>
+                            <div id="listaPersonasEquipoAdmin" class="mt-2 max-h-[34rem] space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3"></div>
+                        </div>
+                    </details>
+
+                    <section id="seccionLogosEquiposAdmin" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+                        <div>
+                            <h3 class="font-bold text-gray-900"><i class="fa-solid fa-image mr-2 text-indigo-600"></i>Logos de los equipos</h3>
+                            <p class="mt-1 text-xs text-gray-600">Sube el logo de cada equipo para mostrarlo en el portal. JPG, PNG o WebP; máximo 3 MB.</p>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-[minmax(12rem,1fr)_auto] sm:items-end">
+                            <label for="equipoLogoAdmin" class="text-xs font-bold text-gray-600">Equipo
+                                <select id="equipoLogoAdmin" onchange="actualizarPreviewLogoEquipoAdmin()" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                                    <option value="">Selecciona un equipo</option>
+                                </select>
+                            </label>
+                            <div class="flex items-center gap-3">
+                                <div class="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                                    <i id="iconoPreviewLogoEquipoAdmin" class="fa-solid fa-people-group text-xl text-indigo-500"></i>
+                                    <img id="previewLogoEquipoAdmin" class="hidden h-full w-full object-contain" alt="Vista previa del logo del equipo">
+                                </div>
+                                <label for="archivoLogoEquipoAdmin" class="text-xs font-bold text-gray-600">Imagen
+                                    <input id="archivoLogoEquipoAdmin" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-xs font-normal">
+                                </label>
+                            </div>
+                            <button id="btnGuardarLogoEquipoAdmin" type="button" onclick="guardarLogoEquipoAdmin()" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800 sm:col-span-2 sm:justify-self-start">
+                                <i class="fa-solid fa-upload mr-1"></i>Guardar logo
+                            </button>
+                        </div>
+                        <p id="estadoLogoEquipoAdmin" class="mt-3 text-xs" role="status" aria-live="polite"></p>
+                    </section>
+
+                    <section id="seccionConfigDatosCapitan" class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+                        <div>
+                            <h3 class="font-bold text-gray-900"><i class="fa-solid fa-eye mr-2 text-indigo-600"></i>Información visible para capitanes</h3>
+                            <p class="mt-1 text-xs text-gray-600">El nombre siempre es visible. Consulta la selección actual o despliega la edición de campos cuando necesites cambiarla.</p>
+                        </div>
+                        <div class="mt-4 space-y-3">
+                            <details id="verCamposCapitan" class="portal-details rounded-xl border border-gray-200 bg-gray-50">
+                                <summary class="px-4 py-3 text-sm font-bold text-gray-800">Ver información visible actualmente</summary>
+                                <ul id="listaCamposVisiblesCapitan" class="grid grid-cols-1 gap-2 border-t border-gray-200 p-4 text-xs text-gray-700 sm:grid-cols-2 lg:grid-cols-3"></ul>
+                            </details>
+                            <details id="editarCamposCapitan" class="portal-details rounded-xl border border-gray-200 bg-gray-50">
+                                <summary class="px-4 py-3 text-sm font-bold text-gray-800">Editar información visible</summary>
+                                <div class="border-t border-gray-200 p-4">
+                                    <p class="mb-3 text-xs text-gray-600">Los campos sensibles están ocultos por defecto. Compartirlos permite que todos los capitanes consulten esa información.</p>
+                                    <div id="camposVisiblesCapitan" class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+                                    <button type="button" onclick="guardarCamposCapitan()" class="mt-4 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Guardar configuración</button>
+                                    <p id="estadoConfigCamposCapitan" class="mt-2 text-xs" role="status" aria-live="polite"></p>
+                                </div>
+                            </details>
+                        </div>
+                    </details>
+                    <details id="seccionGestionCapitanes" class="portal-details rounded-2xl border border-gray-200 bg-white shadow-sm">
+                        <summary class="px-5 py-4 text-sm font-bold text-gray-900">
+                            <i class="fa-solid fa-user-plus mr-2 text-indigo-600"></i>Configurar capitanes
+                            <span class="mt-1 block text-xs font-normal text-gray-500">Despliega la lista para buscar y elegir a las personas que serán capitanes.</span>
+                        </summary>
+                        <div class="border-t border-gray-200 p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h4 class="font-bold text-gray-900">Elegir capitanes</h4>
+                                    <p class="mt-1 text-xs text-gray-500">Solo un varón y una mujer por equipo.</p>
+                                </div>
+                                <button type="button" onclick="cargarCapitanesAdmin()" class="rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold transition hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"><i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar lista</button>
+                            </div>
+                            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <label class="text-xs font-bold text-gray-600">Buscar por nombre
+                                    <input id="filtroNombreCapitan" type="search" oninput="filtrarCapitanesAdmin()" placeholder="Nombre del campamentista" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Género
+                                    <select id="filtroGeneroCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
+                                        <option value="">Todos</option>
+                                        <option value="varon">Varón</option>
+                                        <option value="mujer">Mujer</option>
+                                        <option value="sin_registrar">Sin registrar / no válido</option>
+                                    </select>
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Habilitación
+                                    <select id="filtroHabilitadoCapitan" onchange="filtrarCapitanesAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
+                                        <option value="">Todos</option>
+                                        <option value="si">Cumplen requisitos</option>
+                                        <option value="no">No cumplen / cupo ocupado</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <p id="estadoCapitanesAdmin" class="mt-3 text-xs" role="status"></p>
+                            <div id="listaCapitanesAdmin" class="mt-3 space-y-2"></div>
+                        </div>
+                    </details>
                 </div>
 
                 <div id="tabParticipantes" class="tab-content hidden space-y-6">
@@ -1334,6 +1564,9 @@
                                 <select id="adminEquipoRoster" onchange="renderizarRosterAdmin()" class="mt-1 w-full rounded-lg border p-2.5"></select>
                             </label>
                             <button type="button" onclick="cargarRosterAdmin()" class="rounded-lg bg-gray-100 px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar listas</button>
+                            <button type="button" onclick="exportarRosterCsv()" class="rounded-lg border bg-white px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Exportar CSV</button>
+                            <label id="btnImportarRoster" for="archivoImportarRoster" class="cursor-pointer rounded-lg border bg-white px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-file-import mr-1"></i>Importar CSV</label>
+                            <input id="archivoImportarRoster" type="file" accept=".csv,text/csv" class="hidden" onchange="importarRosterCsv(this.files?.[0])">
                         </div>
                         <p id="estadoRosterAdmin" class="mt-3 text-xs" role="status"></p>
                         <details id="adminListaRosterDetails" class="portal-details mt-4 rounded-xl border border-gray-200 bg-gray-50">
@@ -1345,15 +1578,25 @@
                         <div id="resumenRosterAdmin" class="mt-3 space-y-2"></div>
                         <section class="mt-8 rounded-xl border border-rose-200 bg-rose-50/40 p-4">
                             <h4 class="font-bold text-gray-900"><i class="fa-solid fa-scale-balanced mr-2 text-rose-600"></i>Control diario de participación</h4>
-                            <p class="mt-1 text-xs text-gray-600">Se consideran participantes quienes aparecen en al menos una lista de ese día. Selecciona a quienes no participaron en ninguna actividad para registrar manualmente el descuento.</p>
-                            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <p class="mt-1 text-xs text-gray-600">Por defecto aparecen quienes no figuran en ninguna lista de actividades del día. Usa “Todos” para buscar y marcar manualmente a alguien que estaba anotado, pero finalmente no participó.</p>
+                            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <label class="text-xs font-bold text-gray-600">Día
                                     <select id="adminFechaSancion" onchange="cargarSancionesDiariasAdmin()" class="mt-1 w-full rounded-lg border p-2.5"></select>
                                 </label>
                                 <label class="text-xs font-bold text-gray-600">Descuento por persona
                                     <input id="puntosSancionDiaria" type="number" min="0" step="0.5" value="5" class="mt-1 w-full rounded-lg border p-2.5">
                                 </label>
+                                <label class="text-xs font-bold text-gray-600">Mostrar
+                                    <select id="filtroParticipacionDiaria" onchange="renderizarSancionesDiariasAdmin()" class="mt-1 w-full rounded-lg border p-2.5">
+                                        <option value="ausentes">Sin actividad en listas</option>
+                                        <option value="todos">Todos</option>
+                                    </select>
+                                </label>
+                                <label class="text-xs font-bold text-gray-600">Filtrar por nombre o equipo
+                                    <input id="busquedaSancionDiaria" type="search" oninput="renderizarSancionesDiariasAdmin()" placeholder="Escribe para buscar" class="mt-1 w-full rounded-lg border p-2.5 font-normal">
+                                </label>
                             </div>
+                            <p id="resumenCandidatosSancionDiaria" class="mt-3 text-xs text-gray-600" role="status"></p>
                             <p id="estadoSancionesDiarias" class="mt-3 text-xs" role="status"></p>
                             <div id="listaAusenciasDiarias" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
                             <button type="button" onclick="guardarSancionesDiariasAdmin()" class="mt-4 rounded-xl bg-rose-700 px-4 py-2.5 text-xs font-bold text-white">Guardar sanciones del día</button>
@@ -1368,40 +1611,62 @@
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <h3 class="font-bold text-gray-900"><i class="fa-solid fa-calendar-days mr-2 text-indigo-600"></i>Cronograma del campamento</h3>
-                                <p class="mt-1 text-xs text-gray-500">Los administradores seleccionados y SuperAdmin pueden editarlo; los demás solo lo consultan.</p>
+                                <p class="mt-1 text-xs text-gray-500">Los permisos del módulo Roles definen quién puede consultar, editar y publicar el cronograma. Usa fechas dd/mm/yyyy y horas HH:mm (24 h).</p>
                             </div>
                             <label class="flex items-center gap-2 text-xs font-bold text-gray-700">
                                 <input id="cronogramaVisiblePortal" type="checkbox" onchange="guardarVisibilidadCronograma()">
                                 Mostrar en el portal de campamentistas
                             </label>
                         </div>
-                        <div id="selectorEditoresCronograma" class="mt-4 hidden rounded-xl border bg-gray-50 p-4">
-                            <h4 class="text-xs font-bold text-gray-700">Administradores autorizados para editar</h4>
-                            <div id="listaEditoresCronograma" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
-                            <button type="button" onclick="guardarEditoresCronograma()" class="mt-3 rounded-lg bg-gray-900 px-3 py-2 text-xs font-bold text-white">Guardar editores</button>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <button id="btnAgregarActividadCronograma" type="button" onclick="mostrarFormularioCronograma()"
+                                class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">
+                                <i class="fa-solid fa-plus mr-1"></i>Añadir actividad al cronograma
+                            </button>
+                            <button type="button" onclick="exportarCronogramaCsv()" class="rounded-xl border bg-white px-4 py-2.5 text-xs font-bold text-gray-700">
+                                <i class="fa-solid fa-file-export mr-1"></i>Exportar CSV
+                            </button>
+                            <label id="btnImportarCronograma" for="archivoImportarCronograma" class="cursor-pointer rounded-xl border bg-white px-4 py-2.5 text-xs font-bold text-gray-700">
+                                <i class="fa-solid fa-file-import mr-1"></i>Importar CSV
+                            </label>
+                            <input id="archivoImportarCronograma" type="file" accept=".csv,text/csv" class="hidden" onchange="prepararImportacionCronograma(this.files?.[0])">
                         </div>
-                        <form id="formCronograma" class="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
+                        <form id="formCronograma" class="hidden mt-5 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
                             <input id="cronogramaId" type="hidden">
                             <label for="cronogramaTitulo" class="text-xs font-bold text-gray-600">Actividad *</label>
                             <input id="cronogramaTitulo" required maxlength="120" class="rounded-lg border p-2.5 text-sm" placeholder="Ej. Apertura">
                             <label for="cronogramaFecha" class="text-xs font-bold text-gray-600">Fecha *</label>
-                            <input id="cronogramaFecha" type="date" required class="rounded-lg border p-2.5 text-sm">
-                            <label for="cronogramaHoraInicio" class="text-xs font-bold text-gray-600">Hora de inicio</label>
-                            <input id="cronogramaHoraInicio" type="time" class="rounded-lg border p-2.5 text-sm">
-                            <label for="cronogramaHoraFin" class="text-xs font-bold text-gray-600">Hora de término</label>
-                            <input id="cronogramaHoraFin" type="time" class="rounded-lg border p-2.5 text-sm">
+                            <input id="cronogramaFecha" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" oninput="aplicarMascaraFechaDDMMYYYY(this)" required class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaHoraInicio" class="text-xs font-bold text-gray-600">Hora de inicio (24 h)</label>
+                            <input id="cronogramaHoraInicio" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" oninput="aplicarMascaraHora24(this)" class="rounded-lg border p-2.5 text-sm">
+                            <label for="cronogramaHoraFin" class="text-xs font-bold text-gray-600">Hora de término (24 h)</label>
+                            <input id="cronogramaHoraFin" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" oninput="aplicarMascaraHora24(this)" class="rounded-lg border p-2.5 text-sm">
                             <label for="cronogramaUbicacion" class="text-xs font-bold text-gray-600">Lugar</label>
                             <input id="cronogramaUbicacion" maxlength="120" class="rounded-lg border p-2.5 text-sm" placeholder="Lugar">
                             <label for="cronogramaOrden" class="text-xs font-bold text-gray-600">Orden</label>
                             <input id="cronogramaOrden" type="number" value="0" class="rounded-lg border p-2.5 text-sm">
+                            <label class="flex items-center gap-2 text-xs font-bold text-gray-700 sm:col-span-2">
+                                <input id="cronogramaVisibleItem" type="checkbox" checked>
+                                Visible para campamentistas (desmarca para actividad solo del staff)
+                            </label>
                             <label for="cronogramaDescripcion" class="text-xs font-bold text-gray-600 sm:col-span-2">Descripción</label>
                             <textarea id="cronogramaDescripcion" maxlength="500" rows="2" class="rounded-lg border p-2.5 text-sm sm:col-span-2"></textarea>
                             <div class="flex gap-2 sm:col-span-2">
                                 <button id="btnGuardarCronograma" type="submit" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">Guardar actividad</button>
-                                <button type="button" onclick="limpiarFormularioCronograma()" class="rounded-xl bg-gray-200 px-4 py-2.5 text-xs font-bold text-gray-700">Limpiar</button>
+                                <button type="button" onclick="limpiarFormularioCronograma()" class="rounded-xl bg-gray-200 px-4 py-2.5 text-xs font-bold text-gray-700">Cancelar</button>
                             </div>
                         </form>
                         <p id="estadoCronogramaAdmin" class="mt-3 text-xs" role="status"></p>
+                        <section id="vistaPreviaImportacionCronograma" class="hidden mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p id="estadoImportacionCronograma" class="text-xs font-semibold text-indigo-900" role="status"></p>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="cancelarImportacionCronograma()" class="rounded-lg bg-white px-3 py-2 text-xs font-bold text-gray-700">Cancelar</button>
+                                    <button id="btnConfirmarImportacionCronograma" type="button" onclick="confirmarImportacionCronograma()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Importar actividades</button>
+                                </div>
+                            </div>
+                            <div id="tablaVistaPreviaImportacionCronograma" class="mt-3 overflow-x-auto"></div>
+                        </section>
                         <div id="listaCronogramaAdmin" class="mt-4 space-y-2"></div>
                     </section>
                 </div>
@@ -1418,7 +1683,10 @@
                                 <i class="fa-solid fa-arrows-rotate mr-1"></i>Actualizar puntajes
                             </button>
                         </div>
-                        <div id="tablaPuntajeGeneral"><p class="text-xs text-gray-500">Cargando puntajes...</p></div>
+                        <details class="rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-gray-800">Mostrar clasificación y puntajes</summary>
+                            <div id="tablaPuntajeGeneral" class="p-2"><p class="text-xs text-gray-500">Cargando puntajes...</p></div>
+                        </details>
                     </section>
 
                     <section class="rounded-2xl border border-rose-200 bg-white p-4 shadow-sm sm:p-6">
@@ -1455,6 +1723,7 @@
                             </label>
                             <label class="text-xs font-bold text-gray-700">Tarjeta
                                 <select id="sancionTipo" required class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
+                                    <option value="">Selecciona una tarjeta</option>
                                     <option value="amarilla">Amarilla</option>
                                     <option value="roja">Roja</option>
                                     <option value="blanca">Blanca</option>
@@ -1468,10 +1737,10 @@
                                 <button id="btnCancelarEdicionSancion" type="button" onclick="cancelarEdicionSancion()" class="hidden rounded-xl bg-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Cancelar edición</button>
                             </div>
                         </form>
-                        <div class="mt-5">
-                            <h4 class="mb-2 text-sm font-bold text-gray-800">Historial de sanciones</h4>
-                            <div id="listaSancionesDisciplina"><p class="text-xs text-gray-500">Cargando sanciones...</p></div>
-                        </div>
+                        <details class="mt-5 rounded-xl border border-gray-200">
+                            <summary class="cursor-pointer px-3 py-2 text-sm font-bold text-gray-800">Historial de sanciones</summary>
+                            <div id="listaSancionesDisciplina" class="p-3"><p class="text-xs text-gray-500">Cargando sanciones...</p></div>
+                        </details>
                         <section class="mt-6 border-t border-yellow-200 pt-5">
                             <div class="mb-4">
                                 <h3 class="font-bold text-gray-900"><i class="fa-solid fa-award mr-2 text-yellow-500"></i>Premios otorgados</h3>
@@ -1496,10 +1765,10 @@
                                     <button id="btnCancelarEdicionPremio" type="button" onclick="cancelarEdicionPremio()" class="hidden rounded-xl bg-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Cancelar edición</button>
                                 </div>
                             </form>
-                            <div class="mt-5">
-                                <h4 class="mb-2 text-sm font-bold text-gray-800">Premios ya otorgados</h4>
-                                <div id="listaPremiosCompetencia"><p class="text-xs text-gray-500">Cargando premios...</p></div>
-                            </div>
+                            <details class="mt-5 rounded-xl border border-gray-200">
+                                <summary class="cursor-pointer px-3 py-2 text-sm font-bold text-gray-800">Premios ya otorgados</summary>
+                                <div id="listaPremiosCompetencia" class="p-3"><p class="text-xs text-gray-500">Cargando premios...</p></div>
+                            </details>
                         </section>
                         <details class="mt-5 rounded-lg border border-gray-200 p-3">
                             <summary class="cursor-pointer text-xs font-bold text-gray-700">Migración necesaria para activar el registro disciplinario</summary>
@@ -1540,8 +1809,8 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="competenciaFecha" class="mb-1 block text-xs font-bold text-gray-600">Fecha de realización *</label>
-                                <input id="competenciaFecha" type="date" required class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                <label for="competenciaFecha" class="mb-1 block text-xs font-bold text-gray-600">Fecha de realización (dd/mm/yyyy) *</label>
+                                <input id="competenciaFecha" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" oninput="aplicarMascaraFechaDDMMYYYY(this)" required class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
                             </div>
                             <div id="contenedorPuntosPartido" class="grid grid-cols-3 gap-2">
                                 <label class="text-xs font-bold text-gray-600">Puntos por victoria
@@ -1594,6 +1863,14 @@
                                 <textarea id="competenciaReglas" rows="2" maxlength="1000" placeholder="Reglas especiales, duración, criterios de desempate..."
                                     class="w-full rounded-xl border border-gray-300 p-3 text-sm"></textarea>
                             </div>
+                            <div id="contenedorModoCalificacion" class="md:col-span-2 xl:col-span-3">
+                                <label for="competenciaModoCalificacion" class="mb-1 block text-xs font-bold text-gray-600">Cómo se calificará esta actividad</label>
+                                <select id="competenciaModoCalificacion" class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                    <option value="puntos">Anotar puntos obtenidos y calcular puntaje por lugar</option>
+                                    <option value="tiempo">Anotar tiempo (minutos y segundos) y calcular por menor tiempo</option>
+                                    <option value="directo">Anotar directamente el puntaje final</option>
+                                </select>
+                            </div>
                             <div class="md:col-span-2 xl:col-span-3">
                                 <p class="mb-2 text-xs font-bold text-gray-600">Puntaje general por puesto (editable)</p>
                                 <div class="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4">
@@ -1622,6 +1899,19 @@
                             <h4 class="mb-3 text-sm font-bold text-gray-800">Actividades configuradas</h4>
                             <div id="listaConfiguracionCompetencias" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
                         </div>
+                        <div class="mt-5 flex flex-wrap gap-2 border-t pt-4">
+                            <button type="button" onclick="exportarCompetenciasCsv()" class="rounded-lg border bg-white px-3 py-2 text-xs font-bold text-gray-700"><i class="fa-solid fa-file-export mr-1"></i>Exportar actividades y puntajes</button>
+                            <label for="archivoImportarPuntajes" class="cursor-pointer rounded-lg border bg-white px-3 py-2 text-xs font-bold text-gray-700"><i class="fa-solid fa-file-import mr-1"></i>Importar puntajes CSV</label>
+                            <input id="archivoImportarPuntajes" type="file" accept=".csv,text/csv" class="hidden" onchange="prepararImportacionPuntajesCsv(this.files?.[0])">
+                        </div>
+                        <section id="vistaPreviaImportacionPuntajes" class="hidden mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                            <p id="estadoImportacionPuntajes" class="text-xs font-semibold text-indigo-900" role="status"></p>
+                            <div id="tablaVistaPreviaImportacionPuntajes" class="mt-3 overflow-x-auto"></div>
+                            <div class="mt-3 flex justify-end gap-2">
+                                <button type="button" onclick="cancelarImportacionPuntajesCsv()" class="rounded-lg bg-white px-3 py-2 text-xs font-bold text-gray-700">Cancelar</button>
+                                <button id="btnConfirmarImportacionPuntajes" type="button" onclick="confirmarImportacionPuntajesCsv()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Guardar puntajes</button>
+                            </div>
+                        </section>
                     </section>
 
                     <section data-competencia-vista="actividades" class="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -1640,20 +1930,20 @@
                             <div class="py-8 text-center text-sm text-gray-500">Selecciona una actividad o crea una nueva.</div>
                         </div>
                     </section>
-                    <section data-competencia-vista="futbol" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-futbol mr-2 text-emerald-700"></i>Campeonatos de fútbol</h3>
-                        <p class="mt-1 text-xs text-gray-500">Aquí aparecen los campeonatos configurados en Parámetros. Selecciona uno para registrar resultados y eventos.</p>
-                        <div id="listaCompetenciasFutbol" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
-                    </section>
-                    <section data-competencia-vista="voley" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-                        <h3 class="font-bold text-gray-900"><i class="fa-solid fa-volleyball mr-2 text-sky-700"></i>Campeonatos de vóley</h3>
-                        <p class="mt-1 text-xs text-gray-500">Aquí aparecen los campeonatos configurados en Parámetros. Selecciona uno para registrar resultados y eventos.</p>
-                        <div id="listaCompetenciasVoley" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
-                    </section>
                 </div>
 
             </main>
         </div>
+    </div>
+
+    <div id="modalVistaInscrito" class="fixed inset-0 z-[70] hidden items-center justify-center bg-gray-900/70 p-4" role="dialog" aria-modal="true" aria-labelledby="tituloVistaInscrito">
+        <section class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+            <div class="flex items-start justify-between gap-3 border-b pb-3">
+                <h2 id="tituloVistaInscrito" class="text-lg font-black text-gray-900">Datos del inscrito</h2>
+                <button type="button" onclick="cerrarVistaInscrito()" class="rounded-lg bg-gray-100 px-3 py-2 text-sm font-bold" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="contenidoVistaInscrito" class="mt-4"></div>
+        </section>
     </div>
 
     <!-- MODAL EDITAR ADMINISTRADOR -->
@@ -1847,7 +2137,7 @@
                             <label class="text-xs font-bold text-gray-600">Fecha de Nacimiento (dd/mm/yyyy)</label>
                             <input type="text" id="editInsFechaNac" placeholder="dd/mm/yyyy" inputmode="numeric"
                                 maxlength="10"
-                                oninput="calcularEdadDesdeFecha('editInsFechaNac', 'editInsEdadVal', 'editSecTutor')"
+                                oninput="aplicarMascaraFechaDDMMYYYY(this); calcularEdadDesdeFecha('editInsFechaNac', 'editInsEdadVal', 'editSecTutor')"
                                 class="w-full p-2 border rounded-xl text-xs outline-none">
                         </div>
                         <div>
@@ -2022,6 +2312,7 @@
         </div>
     </div>
 
+    <script src="assets/js/date-format.js"></script>
     <script src="assets/js/admin.js"></script>
     <script src="assets/js/competitions.js"></script>
     <script src="assets/js/team-management.js"></script>

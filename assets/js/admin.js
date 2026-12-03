@@ -28,6 +28,63 @@ function urlArchivoSegura(valor) {
     }
 }
 
+function escaparCsv(valor) {
+    const texto = String(valor ?? '');
+    return /[",\r\n;]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+}
+
+function descargarCsv(nombre, columnas, filas) {
+    const contenido = [columnas.join(','), ...filas.map(fila => columnas.map(columna => escaparCsv(fila[columna])).join(','))]
+        .join('\r\n');
+    const archivo = new Blob(['\uFEFF', contenido], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    enlace.click();
+    URL.revokeObjectURL(url);
+}
+
+function analizarCsv(texto) {
+    const contenido = String(texto || '').replace(/^\uFEFF/, '');
+    const primeraLinea = contenido.split(/\r?\n/, 1)[0] || '';
+    const delimitador = (primeraLinea.match(/;/g) || []).length > (primeraLinea.match(/,/g) || []).length ? ';' : ',';
+    const filas = [];
+    let fila = [];
+    let campo = '';
+    let entreComillas = false;
+    for (let indice = 0; indice < contenido.length; indice++) {
+        const caracter = contenido[indice];
+        if (caracter === '"' && entreComillas && contenido[indice + 1] === '"') {
+            campo += '"';
+            indice++;
+        } else if (caracter === '"') {
+            entreComillas = !entreComillas;
+        } else if (!entreComillas && caracter === delimitador) {
+            fila.push(campo);
+            campo = '';
+        } else if (!entreComillas && (caracter === '\n' || caracter === '\r')) {
+            if (caracter === '\r' && contenido[indice + 1] === '\n') indice++;
+            fila.push(campo);
+            if (fila.some(valor => valor.trim())) filas.push(fila);
+            fila = [];
+            campo = '';
+        } else {
+            campo += caracter;
+        }
+    }
+    if (entreComillas) throw new Error('El CSV contiene comillas sin cerrar.');
+    fila.push(campo);
+    if (fila.some(valor => valor.trim())) filas.push(fila);
+    if (!filas.length) throw new Error('El archivo CSV está vacío.');
+    const encabezados = filas.shift().map(valor => valor.trim().toLowerCase());
+    if (new Set(encabezados).size !== encabezados.length) throw new Error('El CSV contiene columnas duplicadas.');
+    return filas.map((valores, indice) => ({
+        numero: indice + 2,
+        datos: Object.fromEntries(encabezados.map((encabezado, columna) => [encabezado, (valores[columna] || '').trim()]))
+    }));
+}
+
 let adminSesion = null;
 let adminHashSesion = null;
 let permisosAdmin = {};
@@ -38,8 +95,17 @@ let listaInscritosGlobal = [];
 let listaPagosGlobal = [];
 let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
+let plantillasCartasAdminGlobal = [];
+let cartasAdminGlobal = [];
 let accionPendienteProtegida = null;
 let instanciaGrafico = null;
+let importacionInscritosPendiente = [];
+const CAMPOS_IMPORTABLES_INSCRITOS = [
+    'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
+    'celula', 'equipo', 'talla_polera', 'tipo_inscripcion_id', 'precio_personalizado',
+    'es_staff', 'actividad_favorita', 'habilidad_especial', 'sabe_nadar',
+    'contacto_emergencia', 'alergias_medicina', 'tutor_nombre', 'tutor_telefono'
+];
 
 function tienePermisoAdmin(permiso) {
     return !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || !!permisosAdmin[permiso];
@@ -109,6 +175,213 @@ function inicializarSelectoresCelula() {
     });
 }
 
+function exportarInscritosCsv() {
+    descargarCsv('inscritos-jesus-camp-2027.csv', CAMPOS_IMPORTABLES_INSCRITOS, listaInscritosGlobal);
+}
+
+function normalizarBooleanoCsv(valor, columna) {
+    if (valor === undefined || valor === '') return null;
+    const normalizado = valor.toLocaleLowerCase('es');
+    if (['true', 'si', 'sí', '1', 'verdadero'].includes(normalizado)) return true;
+    if (['false', 'no', '0', 'falso'].includes(normalizado)) return false;
+    throw new Error(`El valor de ${columna} debe ser Sí/No o true/false.`);
+}
+
+function prepararImportacionInscritos(archivo) {
+    const vista = document.getElementById('vistaPreviaImportacionInscritos');
+    if (!archivo) return;
+    if (!tienePermisoAdmin('inscritosVer') || !tienePermisoAdmin('inscritosCrear') || !tienePermisoAdmin('inscritosEditar')) {
+        alert('Para importar, necesitas permisos para ver, crear y editar inscritos.');
+        document.getElementById('archivoImportarInscritos').value = '';
+        return;
+    }
+    archivo.text().then(texto => {
+        const filas = analizarCsv(texto);
+        const permitidas = new Set(CAMPOS_IMPORTABLES_INSCRITOS);
+        const ciExistentes = new Map(listaInscritosGlobal.map(inscrito => [String(inscrito.ci || '').trim().toLowerCase(), inscrito]));
+        const cisArchivo = new Set();
+        const errores = [];
+        importacionInscritosPendiente = filas.map(({ numero, datos }) => {
+            const campos = Object.keys(datos).filter(campo => campo && !permitidas.has(campo));
+            const ci = datos.ci?.trim();
+            const nombre = datos.nombre_completo?.trim();
+            let error = '';
+            if (campos.length) error = `Columnas no admitidas: ${campos.join(', ')}`;
+            else if (!ci || !nombre) error = 'C.I. y nombre_completo son obligatorios.';
+            else if (cisArchivo.has(ci.toLowerCase())) error = `C.I. duplicada en el archivo: ${ci}`;
+            else cisArchivo.add(ci.toLowerCase());
+            const actual = ciExistentes.get((ci || '').toLowerCase());
+            if (!error) {
+                try {
+                    if (datos.genero && !['varon', 'mujer', 'otro'].includes(datos.genero.toLowerCase())) {
+                        throw new Error('genero debe ser varon, mujer u otro.');
+                    }
+                    const fecha = datos.fecha_nacimiento
+                        ? (/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha_nacimiento)
+                            ? datos.fecha_nacimiento
+                            : convertirFechaNacimientoISO(datos.fecha_nacimiento))
+                        : null;
+                    if (datos.fecha_nacimiento) {
+                        const fechaDate = fecha ? new Date(`${fecha}T00:00:00Z`) : null;
+                        if (!fechaDate || Number.isNaN(fechaDate.getTime()) || fechaDate.toISOString().slice(0, 10) !== fecha) {
+                            throw new Error('fecha_nacimiento debe ser válida y usar AAAA-MM-DD o dd/mm/aaaa.');
+                        }
+                    }
+                    ['es_menor', 'es_staff', 'sabe_nadar'].forEach(campo => normalizarBooleanoCsv(datos[campo], campo));
+                    if (!actual && !datos.sabe_nadar) throw new Error('sabe_nadar es obligatorio al crear un registro.');
+                    if (datos.precio_personalizado && !Number.isFinite(Number(datos.precio_personalizado))) {
+                        throw new Error('precio_personalizado debe ser un número.');
+                    }
+                } catch (validationError) {
+                    error = validationError.message;
+                }
+            }
+            if (error) errores.push(`Fila ${numero}: ${error}`);
+            return { numero, datos, actual, error };
+        });
+        const validas = importacionInscritosPendiente.filter(fila => !fila.error);
+        document.getElementById('estadoImportacionInscritos').textContent =
+            `${validas.filter(fila => fila.actual).length} actualización(es), ${validas.filter(fila => !fila.actual).length} nuevo(s), ${errores.length} error(es).`;
+        document.getElementById('tablaVistaPreviaImportacionInscritos').innerHTML = `
+            ${errores.length ? `<ul class="mb-3 list-disc pl-5 text-xs text-red-800">${errores.map(escaparHtml).join('')}</ul>` : ''}
+            <table class="w-full text-left text-xs"><thead><tr><th class="p-2">Fila</th><th class="p-2">C.I.</th><th class="p-2">Nombre</th><th class="p-2">Acción</th><th class="p-2">Validación</th></tr></thead>
+            <tbody>${importacionInscritosPendiente.slice(0, 100).map(fila => `<tr class="border-t ${fila.error ? 'text-red-700' : ''}">
+                <td class="p-2">${fila.numero}</td><td class="p-2">${escaparHtml(fila.datos.ci)}</td><td class="p-2">${escaparHtml(fila.datos.nombre_completo)}</td>
+                <td class="p-2">${fila.actual ? 'Actualizar' : 'Crear'}</td><td class="p-2">${escaparHtml(fila.error || 'Lista')}</td>
+            </tr>`).join('')}</tbody></table>
+            ${importacionInscritosPendiente.length > 100 ? `<p class="mt-2 text-xs text-gray-600">Mostrando las primeras 100 filas de ${importacionInscritosPendiente.length}.</p>` : ''}`;
+        document.getElementById('btnConfirmarImportacionInscritos').disabled = errores.length > 0 || !validas.length;
+        vista.classList.remove('hidden');
+    }).catch(error => {
+        console.error('Error leyendo CSV de inscritos:', error);
+        alert(`No se pudo leer el CSV: ${error.message}`);
+    }).finally(() => {
+        document.getElementById('archivoImportarInscritos').value = '';
+    });
+}
+
+function valorInscritoCsv(fila, campo) {
+    if (fila[campo] === undefined || fila[campo] === '') return null;
+    if (campo === 'fecha_nacimiento') {
+        return /^\d{4}-\d{2}-\d{2}$/.test(fila[campo]) ? fila[campo] : convertirFechaNacimientoISO(fila[campo]);
+    }
+    if (['es_menor', 'es_staff', 'sabe_nadar'].includes(campo)) {
+        return normalizarBooleanoCsv(fila[campo], campo);
+    }
+    if (campo === 'precio_personalizado') return Number(fila[campo]);
+    return fila[campo];
+}
+
+async function confirmarImportacionInscritos() {
+    const filas = importacionInscritosPendiente;
+    if (!filas.length || filas.some(fila => fila.error)) return;
+    const insertables = filas.filter(fila => !fila.actual).length;
+    const actualizables = filas.length - insertables;
+    if (!confirm(`Se crearán ${insertables} inscrito(s) y se actualizarán ${actualizables} por C.I. ¿Continuar?`)) return;
+    const boton = document.getElementById('btnConfirmarImportacionInscritos');
+    boton.disabled = true;
+    let creados = 0;
+    let actualizados = 0;
+    try {
+        for (const fila of filas) {
+            const payload = {};
+            CAMPOS_IMPORTABLES_INSCRITOS
+                .filter(campo => campo !== 'ci' && campo !== 'nombre_completo')
+                .forEach(campo => {
+                    if (Object.hasOwn(fila.datos, campo) && fila.datos[campo] !== '') {
+                        payload[campo] = valorInscritoCsv(fila.datos, campo);
+                    } else if (!fila.actual) {
+                        payload[campo] = null;
+                    }
+                });
+            payload.ci = fila.datos.ci.trim();
+            payload.nombre_completo = fila.datos.nombre_completo.trim();
+            if (!payload.equipo) payload.equipo = 'Sin Asignar';
+            if (payload.es_staff === null || payload.es_staff === undefined) payload.es_staff = false;
+            if (payload.es_menor === null || payload.es_menor === undefined) {
+                payload.es_menor = payload.fecha_nacimiento ? calcularEdad(payload.fecha_nacimiento) < 18 : false;
+            }
+            if (!fila.actual && payload.sabe_nadar === null) payload.sabe_nadar = false;
+            if (!fila.datos.estado_carta) payload.estado_carta = 'Pendiente';
+            const consulta = fila.actual
+                ? db.from('inscritos').update(payload).eq('id', fila.actual.id).select('id').maybeSingle()
+                : db.from('inscritos').insert([payload]).select('id').single();
+            const { data, error } = await consulta;
+            if (error) throw new Error(`Fila ${fila.numero} (${fila.datos.ci}): ${error.message}`);
+            if (!data) throw new Error(`Fila ${fila.numero} (${fila.datos.ci}): no se modificó ningún registro.`);
+            if (fila.actual) actualizados++;
+            else creados++;
+        }
+        await registrarLogAuditoria('Importación CSV', 'Inscritos', `Creó ${creados} y actualizó ${actualizados} registros.`);
+        alert(`Importación completada: ${creados} nuevo(s), ${actualizados} actualizado(s).`);
+        cancelarImportacionInscritos();
+        await cargarTodoElDashboard();
+    } catch (error) {
+        console.error('Importación parcial de inscritos:', error);
+        document.getElementById('estadoImportacionInscritos').textContent =
+            `Importación detenida tras ${creados + actualizados} registro(s): ${error.message}. Vuelve a seleccionar el CSV para revalidar el estado actual.`;
+        boton.disabled = true;
+        try {
+            await cargarTodoElDashboard();
+        } catch (errorCarga) {
+            console.error('No se pudo actualizar la lista tras la importación parcial:', errorCarga);
+        }
+    }
+}
+
+function cancelarImportacionInscritos() {
+    importacionInscritosPendiente = [];
+    document.getElementById('vistaPreviaImportacionInscritos').classList.add('hidden');
+}
+
+function verInscrito(id) {
+    const inscrito = listaInscritosGlobal.find(item => String(item.id) === String(id));
+    if (!inscrito) {
+        db.from('inscritos').select('*').eq('id', id).single().then(({ data, error }) => {
+            if (error || !data) {
+                console.error('No se pudieron cargar los datos del inscrito:', error);
+                alert(`No se pudieron cargar los datos del inscrito${error ? `: ${error.message}` : '.'}`);
+                return;
+            }
+            mostrarVistaInscrito(data);
+        });
+        return;
+    }
+    mostrarVistaInscrito(inscrito);
+}
+
+function mostrarVistaInscrito(inscrito) {
+    const foto = urlArchivoSegura(inscrito.foto_perfil_url);
+    const campos = [
+        ['C.I.', inscrito.ci], ['Nombre completo', inscrito.nombre_completo],
+        ['Género', { varon: 'Varón', mujer: 'Mujer', otro: 'Otro / Prefiero no decir' }[inscrito.genero] || inscrito.genero],
+        ['Fecha de nacimiento', inscrito.fecha_nacimiento ? formatearFechaLatina(inscrito.fecha_nacimiento) : ''],
+        ['Teléfono', inscrito.telefono], ['Célula', inscrito.celula], ['Equipo', inscrito.equipo],
+        ['Tipo de inscripción', inscrito.tipos_inscripcion?.nombre], ['Talla de polera', inscrito.talla_polera],
+        ['Actividad favorita', inscrito.actividad_favorita], ['Habilidad / talento', inscrito.habilidad_especial],
+        ['Sabe nadar', inscrito.sabe_nadar === true ? 'Sí' : inscrito.sabe_nadar === false ? 'No' : ''],
+        ['Es staff', inscrito.es_staff ? 'Sí' : 'No'], ['Es menor de edad', inscrito.es_menor ? 'Sí' : 'No'],
+        ['Contacto de emergencia', inscrito.contacto_emergencia], ['Alergias / medicamentos', inscrito.alergias_medicina],
+        ['Tutor', inscrito.tutor_nombre], ['Teléfono del tutor', inscrito.tutor_telefono],
+        ['Estado de carta', inscrito.estado_carta]
+    ].filter(([, valor]) => valor !== null && valor !== undefined && valor !== '');
+    document.getElementById('contenidoVistaInscrito').innerHTML = `
+        <div class="flex flex-col gap-4 sm:flex-row">
+            ${foto ? `<img src="${escaparHtml(foto)}" alt="Foto de ${escaparHtml(inscrito.nombre_completo)}" class="h-32 w-32 rounded-xl border object-cover">` : '<div class="flex h-32 w-32 items-center justify-center rounded-xl bg-gray-100 text-4xl text-gray-400"><i class="fa-solid fa-user"></i></div>'}
+            <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">${campos.map(([etiqueta, valor]) =>
+        `<div><dt class="text-[10px] font-bold uppercase text-gray-500">${escaparHtml(etiqueta)}</dt><dd class="mt-0.5 break-words text-sm text-gray-900">${escaparHtml(valor)}</dd></div>`
+    ).join('')}</dl>
+        </div>`;
+    document.getElementById('modalVistaInscrito').classList.remove('hidden');
+    document.getElementById('modalVistaInscrito').classList.add('flex');
+}
+
+function cerrarVistaInscrito() {
+    const modal = document.getElementById('modalVistaInscrito');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
 function actualizarCampoOtraCelula(select, inputId) {
     const input = document.getElementById(inputId);
     const esOtra = select.value === 'Otra';
@@ -138,25 +411,11 @@ function obtenerCelula(selectId, inputId) {
 inicializarSelectoresCelula();
 
 function formatearFechaLatina(fechaStr) {
-    if (!fechaStr) return '-';
-    const partes = fechaStr.split('T')[0].split('-');
-    if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
-    return fechaStr;
+    return formatearFechaDDMMYYYY(fechaStr);
 }
 
 function convertirFechaNacimientoISO(valor) {
-    if (!valor) return null;
-    const coincidencia = valor.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if (!coincidencia) return null;
-
-    const [, diaTexto, mesTexto, anioTexto] = coincidencia;
-    const dia = Number(diaTexto);
-    const mes = Number(mesTexto);
-    const anio = Number(anioTexto);
-    const fecha = new Date(anio, mes - 1, dia);
-    if (fecha.getFullYear() !== anio || fecha.getMonth() !== mes - 1 || fecha.getDate() !== dia) return null;
-
-    return `${anioTexto}-${mesTexto}-${diaTexto}`;
+    return convertirFechaDDMMYYYYaISO(valor);
 }
 
 function calcularEdad(fechaISO) {
@@ -280,7 +539,7 @@ async function cargarAuditoriaLogs() {
 
     tbody.innerHTML = '';
     (logs || []).forEach(l => {
-        const fechaFmt = new Date(l.created_at || l.fecha).toLocaleString();
+        const fechaFmt = formatearFechaHora24(l.created_at || l.fecha);
         tbody.innerHTML += `
             <tr>
                 <td class="p-2 font-mono text-gray-500">${fechaFmt}</td>
@@ -393,29 +652,56 @@ function copiarScriptSql() {
 }
 
 function verificarSaldoInscritoSelect(inscritoId) {
-    if (!inscritoId) return;
-    const ins = listaInscritosGlobal.find(i => i.id === inscritoId);
-    if (!ins) return;
+    const btnConfirmar = document.getElementById('btnConfirmarCobroDirecto');
+    const estado = document.getElementById('pagoAdminSaldoEstado');
+    if (!btnConfirmar) return;
+    if (!inscritoId) {
+        if (estado) estado.textContent = '';
+        if (btnConfirmar) {
+            btnConfirmar.disabled = false;
+            btnConfirmar.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+        return;
+    }
+    const ins = listaInscritosGlobal.find(i => String(i.id) === String(inscritoId));
+    if (!ins) {
+        if (estado) estado.textContent = '';
+        btnConfirmar.disabled = false;
+        btnConfirmar.classList.remove('opacity-50', 'cursor-not-allowed');
+        return;
+    }
 
     let costo = ins.tipos_inscripcion?.es_manual ? (ins.precio_personalizado || 0) : (ins.tipos_inscripcion?.precio || 140);
-    let misPagos = listaPagosSaldoGlobal.filter(p => p.inscrito_id === ins.id);
+    let misPagos = listaPagosSaldoGlobal.filter(p => String(p.inscrito_id) === String(ins.id));
     let abonado = misPagos.reduce((s, p) => s + Number(p.monto), 0);
     let saldo = costo - abonado;
-
-    const btnConfirmar = document.getElementById('btnConfirmarCobroDirecto');
-
-    if (saldo <= 0) {
-        alert(`⚠️ ATENCIÓN: ${ins.nombre_completo} ya tiene pagada completamente su inscripción.`);
+    const estaEditando = Boolean(document.getElementById('pagoAdminIdEdit')?.value);
+    if (saldo <= 0 && !estaEditando) {
+        if (estado) estado.textContent = `${ins.nombre_completo} ya tiene pagada completamente su inscripción.`;
         btnConfirmar.disabled = true;
         btnConfirmar.classList.add('opacity-50', 'cursor-not-allowed');
     } else {
+        if (estado) estado.textContent = '';
         btnConfirmar.disabled = false;
         btnConfirmar.classList.remove('opacity-50', 'cursor-not-allowed');
     }
 }
 
+function seleccionarInscritoPagoPorBusqueda(valor) {
+    const entrada = document.getElementById('pagoAdminInscritoBusqueda');
+    const inscritoId = document.getElementById('pagoAdminInscrito');
+    if (!entrada || !inscritoId) return;
+    const busqueda = String(valor || '').trim();
+    const inscrito = listaInscritosGlobal.find(persona =>
+        `${persona.nombre_completo} — C.I.: ${persona.ci}` === busqueda);
+    inscritoId.value = inscrito ? String(inscrito.id) : '';
+    verificarSaldoInscritoSelect(inscritoId.value);
+}
+
 async function guardarCobroDirecto(e) {
     e.preventDefault();
+    const form = e.currentTarget;
+    if (form.dataset.guardando === 'true') return;
     const editId = document.getElementById('pagoAdminIdEdit').value;
     const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
     if (editId ? !(esSuper || permisosAdmin.ingresosEditar) : !(esSuper || permisosAdmin.ingresosCrear)) {
@@ -428,47 +714,70 @@ async function guardarCobroDirecto(e) {
 
     if (!inscritoId || !monto) return alert('Selecciona un campamentista e ingresa el monto.');
 
-    let comprobanteUrl = null;
+    const boton = document.getElementById('btnConfirmarCobroDirecto');
+    let guardado = false;
+    form.dataset.guardando = 'true';
+    boton.disabled = true;
+    try {
+        let comprobanteUrl = null;
+        let archivoSubido = null;
 
-    if (fileInput.files.length > 0) {
-        const archivoOriginal = fileInput.files[0];
-        if (!validarArchivo(archivoOriginal)) return;
-        let file = await optimizarYComprimirImagen(archivoOriginal);
-        const fileName = `admin_cobro_${nombreArchivoAleatorio(file)}`;
-        const { data: uploadData, error: uploadErr } = await db.storage.from('comprobantes').upload(fileName, file);
-        if (uploadErr) return alert('Error al subir el comprobante: ' + uploadErr.message);
+        if (fileInput.files.length > 0) {
+            const archivoOriginal = fileInput.files[0];
+            if (!validarArchivo(archivoOriginal)) return;
+            const file = await optimizarYComprimirImagen(archivoOriginal);
+            archivoSubido = `admin_cobro_${nombreArchivoAleatorio(file)}`;
+            const { error: uploadErr } = await db.storage.from('comprobantes').upload(archivoSubido, file);
+            if (uploadErr) return alert('Error al subir el comprobante: ' + uploadErr.message);
 
-        const { data: urlData } = db.storage.from('comprobantes').getPublicUrl(fileName);
-        comprobanteUrl = urlData.publicUrl;
-    } else if (!editId) {
-        return alert('⚠️ Es obligatorio adjuntar el comprobante.');
+            const { data: urlData } = db.storage.from('comprobantes').getPublicUrl(archivoSubido);
+            comprobanteUrl = urlData.publicUrl;
+        } else if (!editId) {
+            return alert('⚠️ Es obligatorio adjuntar el comprobante.');
+        }
+
+        const payload = {
+            inscrito_id: inscritoId,
+            monto: monto,
+            estado: 'Aprobado',
+            observaciones: obs || `Cobro registrado por ${adminSesion.nombre}`
+        };
+        if (comprobanteUrl) payload.comprobante_url = comprobanteUrl;
+
+        const resultado = editId
+            ? await db.from('pagos').update(payload).eq('id', editId)
+            : await db.from('pagos').insert([payload]);
+        if (resultado.error) {
+            console.error('Error guardando pago:', resultado.error);
+            if (archivoSubido) {
+                const { error: cleanupError } = await db.storage.from('comprobantes').remove([archivoSubido]);
+                if (cleanupError) console.error('No se pudo limpiar el comprobante sin asociar:', cleanupError);
+            }
+            return alert(`No se pudo guardar el pago: ${resultado.error.message}`);
+        }
+        guardado = true;
+        form.reset();
+        document.getElementById('pagoAdminInscritoBusqueda').value = '';
+        verificarSaldoInscritoSelect('');
+        toggleFormulario('formContenedorPagoDirecto');
+        cargarTodoElDashboard();
+
+        try {
+            if (editId) await registrarLogAuditoria('Edición Pago', 'Ingresos', `Actualizó pago ID: ${editId} a Bs ${monto}`);
+            else await registrarLogAuditoria('Cobro Directo', 'Ingresos', `Registró pago de Bs ${monto}`);
+        } catch (errorAuditoria) {
+            console.error('Error registrando auditoría del pago:', errorAuditoria);
+            return alert('El pago se guardó correctamente, pero no se pudo registrar la auditoría. No vuelvas a ingresarlo.');
+        }
+    } catch (error) {
+        console.error('Error procesando el pago:', error);
+        alert(guardado
+            ? 'El pago se guardó, pero ocurrió un error después del registro. No vuelvas a ingresarlo; actualiza el panel.'
+            : `No se pudo completar el pago: ${error.message}`);
+    } finally {
+        form.dataset.guardando = 'false';
+        boton.disabled = false;
     }
-
-    const payload = {
-        inscrito_id: inscritoId,
-        monto: monto,
-        estado: 'Aprobado',
-        observaciones: obs || `Cobro registrado por ${adminSesion.nombre}`
-    };
-
-    if (comprobanteUrl) payload.comprobante_url = comprobanteUrl;
-
-    let resultado;
-    if (editId) {
-        resultado = await db.from('pagos').update(payload).eq('id', editId);
-    } else {
-        resultado = await db.from('pagos').insert([payload]);
-    }
-    if (resultado.error) {
-        console.error('Error guardando pago:', resultado.error);
-        return alert(`No se pudo guardar el pago: ${resultado.error.message}`);
-    }
-    if (editId) await registrarLogAuditoria('Edición Pago', 'Ingresos', `Actualizó pago ID: ${editId} a Bs ${monto}`);
-    else await registrarLogAuditoria('Cobro Directo', 'Ingresos', `Registró pago de Bs ${monto}`);
-
-    e.target.reset();
-    toggleFormulario('formContenedorPagoDirecto');
-    cargarTodoElDashboard();
 }
 
 async function cargarPendientes() {
@@ -476,7 +785,7 @@ async function cargarPendientes() {
     const tbodyP = document.getElementById('tblPagosPendientes');
     tbodyP.innerHTML = '';
     (pagosPend || []).forEach(p => {
-        const fechaFmt = new Date(p.created_at || p.fecha).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+        const fechaFmt = formatearFechaHora24(p.created_at || p.fecha);
         const nombreInscrito = p.inscritos?.nombre_completo || 'Usuario';
         const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
         tbodyP.innerHTML += `
@@ -486,8 +795,8 @@ async function cargarPendientes() {
     <td class="p-2 font-bold text-green-600">Bs ${escaparHtml(p.monto)}</td>
     <td class="p-2">${comprobanteUrl ? `<a href="${escaparHtml(comprobanteUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-bold">Ver Foto</a>` : 'Sin archivo'}</td>
     <td class="p-2 flex gap-1">
-      <button onclick="procesarPago(decodeURIComponent('${argumentoSeguroJs(p.id)}'), 'Aprobado', decodeURIComponent('${argumentoSeguroJs(nombreInscrito)}'), decodeURIComponent('${argumentoSeguroJs(p.monto)}'))" class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs font-bold">✓</button>
-      <button onclick="procesarPago(decodeURIComponent('${argumentoSeguroJs(p.id)}'), 'Rechazado', decodeURIComponent('${argumentoSeguroJs(nombreInscrito)}'), decodeURIComponent('${argumentoSeguroJs(p.monto)}'))" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs font-bold">✕</button>
+      <button onclick="procesarPago(decodeURIComponent('${argumentoSeguroJs(p.id)}'), 'Aprobado', decodeURIComponent('${argumentoSeguroJs(nombreInscrito)}'), decodeURIComponent('${argumentoSeguroJs(p.monto)}'), this)" class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs font-bold">✓</button>
+      <button onclick="procesarPago(decodeURIComponent('${argumentoSeguroJs(p.id)}'), 'Rechazado', decodeURIComponent('${argumentoSeguroJs(nombreInscrito)}'), decodeURIComponent('${argumentoSeguroJs(p.monto)}'), this)" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs font-bold">✕</button>
     </td>
   </tr>`;
     });
@@ -498,7 +807,7 @@ async function cargarPendientes() {
     tbodyE.innerHTML = '';
 
     solicitudesEdicionGlobal.forEach(e => {
-        const fechaFmt = new Date(e.created_at || e.fecha).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+        const fechaFmt = formatearFechaHora24(e.created_at || e.fecha);
         tbodyE.innerHTML += `
   <tr>
     <td class="p-2 font-mono text-[10px] text-gray-500">${escaparHtml(fechaFmt)}</td>
@@ -515,25 +824,6 @@ async function cargarPendientes() {
   </tr>`;
     });
 
-    const { data: cartasPend } = await db.from('inscritos').select('*').eq('estado_carta', 'En Revisión');
-    const tbodyC = document.getElementById('tblCartasPendientes');
-    tbodyC.innerHTML = '';
-    (cartasPend || []).forEach(c => {
-        const fechaFmt = new Date(c.updated_at || c.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-        const cartaUrl = urlArchivoSegura(c.carta_compromiso_url);
-        tbodyC.innerHTML += `
-  <tr>
-    <td class="p-2 font-mono text-[10px] text-gray-500">${escaparHtml(fechaFmt)}</td>
-    <td class="p-2 font-bold">${escaparHtml(c.ci)}</td>
-    <td class="p-2 font-semibold">${escaparHtml(c.nombre_completo)}</td>
-    <td class="p-2">${escaparHtml(c.celula || '-')}</td>
-    <td class="p-2">${cartaUrl ? `<a href="${escaparHtml(cartaUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-bold underline">Ver Carta</a>` : 'Sin archivo'}</td>
-    <td class="p-2 text-center flex justify-center gap-1">
-      <button onclick="procesarCarta(decodeURIComponent('${argumentoSeguroJs(c.id)}'), 'Aprobada', decodeURIComponent('${argumentoSeguroJs(c.nombre_completo)}'))" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs font-bold">Aprobar ✓</button>
-      <button onclick="procesarCarta(decodeURIComponent('${argumentoSeguroJs(c.id)}'), 'Rechazada', decodeURIComponent('${argumentoSeguroJs(c.nombre_completo)}'))" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs font-bold">Rechazar ✕</button>
-    </td>
-  </tr>`;
-    });
 }
 
 async function procesarEdicion(idSol, estado) {
@@ -584,7 +874,7 @@ async function procesarEdicion(idSol, estado) {
 }
 
 function cambiarPestana(tab) {
-    const pestanasPermitidas = ['solicitudes', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas', 'capitanes', 'participantes', 'cronograma'];
+    const pestanasPermitidas = ['solicitudes', 'cartas', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas', 'capitanes', 'participantes', 'cronograma'];
     if (!pestanasPermitidas.includes(tab)) return;
 
     const sufijo = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -612,6 +902,7 @@ function cambiarPestana(tab) {
 
     const titulos = {
         solicitudes: ['Pendientes', 'Revisa y gestiona las tareas que requieren atención.'],
+        cartas: ['Cartas de compromiso', 'Administra plantillas y consulta el historial completo de cartas recibidas.'],
         inscritos: ['Inscritos y staff', 'Consulta, organiza y administra los registros del campamento.'],
         campos: ['Campos y SQL', 'Configura los datos personalizados del formulario.'],
         categorias: ['Tipos de inscripción', 'Administra modalidades, precios y visibilidad.'],
@@ -623,7 +914,7 @@ function cambiarPestana(tab) {
         roles: ['Permisos y roles', 'Configura el acceso de cada rol administrativo.'],
         auditoria: ['Auditoría y logs', 'Consulta las acciones registradas en el panel.'],
         reglas: ['Reglas y recomendaciones', 'Consulta y administra el documento oficial del campamento.'],
-        capitanes: ['Capitanes de equipo', 'Asigna capitanes y configura los datos visibles para cada equipo.'],
+        capitanes: ['Administración de equipos', 'Organiza integrantes, logos, capitanes e información visible por equipo.'],
         participantes: ['Participantes por actividad', 'Revisa o modifica las listas de participación de cada equipo.'],
         cronograma: ['Cronograma', 'Consulta o edita el cronograma según tus permisos.'],
 
@@ -635,6 +926,9 @@ function cambiarPestana(tab) {
     }
     if (tab === 'reglas') {
         cargarDocumentoReglasAdmin();
+    }
+    if (tab === 'cartas') {
+        cargarCartasAdmin();
     }
     if (tab === 'competencias') {
         inicializarCompetencias();
@@ -794,6 +1088,8 @@ function prepararCrearCobroDirecto() {
     document.getElementById('pagoAdminIdEdit').value = '';
     document.getElementById('lblTituloPagoForm').innerText = 'Registrar Pago Manual a Campamentista';
     document.getElementById('pagoAdminInscrito').value = '';
+    document.getElementById('pagoAdminInscritoBusqueda').value = '';
+    verificarSaldoInscritoSelect('');
     document.getElementById('pagoAdminMonto').value = '';
     document.getElementById('pagoAdminObs').value = '';
     document.getElementById('pagoAdminFile').value = '';
@@ -809,6 +1105,11 @@ function abrirModalEditarIngreso(pagoId) {
     document.getElementById('pagoAdminIdEdit').value = pago.id;
     document.getElementById('lblTituloPagoForm').innerText = 'Editar Pago / Ingreso Registrado';
     document.getElementById('pagoAdminInscrito').value = pago.inscrito_id || '';
+    const inscrito = listaInscritosGlobal.find(persona => String(persona.id) === String(pago.inscrito_id));
+    document.getElementById('pagoAdminInscritoBusqueda').value = inscrito
+        ? `${inscrito.nombre_completo} — C.I.: ${inscrito.ci}`
+        : '';
+    verificarSaldoInscritoSelect(pago.inscrito_id || '');
     document.getElementById('pagoAdminMonto').value = pago.monto;
     document.getElementById('pagoAdminObs').value = pago.observaciones || '';
     document.getElementById('formContenedorPagoDirecto').classList.remove('hidden');
@@ -1164,6 +1465,7 @@ function aplicarPermisosVisuales() {
     const puedeVerFinanzas = esSuper || permisosAdmin.verFinanzas;
     document.getElementById('contTarjetasFinanzas').style.display = puedeVerFinanzas ? 'grid' : 'none';
     document.getElementById('col_saldo').disabled = !(esSuper || permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear);
+    document.getElementById('col_precio').disabled = !(esSuper || permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear);
 
     document.getElementById('navSolicitudes').style.display = (esSuper || permisosAdmin.solicitudes) ? 'block' : 'none';
     const puedeVerInscritos = esSuper || permisosAdmin.inscritosVer;
@@ -1171,6 +1473,9 @@ function aplicarPermisosVisuales() {
     document.getElementById('navInscritos').style.display = (puedeVerInscritos || puedeCrearInscritos) ? 'block' : 'none';
     document.getElementById('contenedorBuscarInscrito').classList.toggle('hidden', !puedeVerInscritos);
     document.getElementById('btnConfigColumnasInscritos').classList.toggle('hidden', !puedeVerInscritos);
+    document.getElementById('btnExportarInscritos').classList.toggle('hidden', !puedeVerInscritos);
+    document.getElementById('btnImportarInscritos').classList.toggle('hidden',
+        !(esSuper || permisosAdmin.inscritosVer) || !(esSuper || permisosAdmin.inscritosCrear) || !(esSuper || permisosAdmin.inscritosEditar));
     if (!puedeVerInscritos) document.getElementById('panelConfigColumnas').classList.add('hidden');
     document.getElementById('seccionTablaInscritos').classList.toggle('hidden', !puedeVerInscritos);
     document.getElementById('btnInscribirCampamentista').classList.toggle('hidden', !puedeCrearInscritos);
@@ -1198,6 +1503,7 @@ function aplicarPermisosVisuales() {
     document.getElementById('navRoles').style.display = (esSuper || permisosAdmin.roles) ? 'block' : 'none';
     document.getElementById('navAuditoria').style.display = (esSuper || permisosAdmin.auditoria) ? 'block' : 'none';
     document.getElementById('navReglas').style.display = (esSuper || permisosAdmin.reglas) ? 'block' : 'none';
+    document.getElementById('navCartas').style.display = (esSuper || permisosAdmin.solicitudes) ? 'block' : 'none';
     document.getElementById('navCapitanes').style.display = (esSuper || permisosAdmin.capitanes || permisosAdmin.capitanesConfig) ? 'block' : 'none';
     document.getElementById('navParticipantes').style.display = (esSuper || permisosAdmin.participantes || permisosAdmin.competencias) ? 'block' : 'none';
     document.getElementById('navCronograma').style.display = (esSuper || permisosAdmin.cronogramaVer ||
@@ -1216,7 +1522,7 @@ async function cargarTodoElDashboard() {
     } else if (necesitaListaBase) {
         const columnas = permisosAdmin.ingresosCrear || permisosAdmin.ingresosEditar
             ? 'id, nombre_completo, equipo, es_staff, ci, tipo_inscripcion_id, precio_personalizado, tipos_inscripcion(*)'
-            : 'id, nombre_completo, equipo, es_staff';
+            : 'id, nombre_completo, equipo, es_staff, ci';
         const resultado = await db.from('inscritos').select(columnas);
         inscritos = resultado.data || [];
     }
@@ -1274,11 +1580,12 @@ async function cargarTodoElDashboard() {
     document.getElementById('stBalance').innerText = `Bs ${ing - eg}`;
 
     const selectPagoAdmin = document.getElementById('pagoAdminInscrito');
-    if (selectPagoAdmin) {
-        selectPagoAdmin.innerHTML = '<option value="">-- Seleccionar Campamentista --</option>';
-        listaInscritosGlobal.forEach(i => {
-            selectPagoAdmin.innerHTML += `<option value="${escaparHtml(i.id)}">${escaparHtml(i.nombre_completo)} (CI: ${escaparHtml(i.ci)})</option>`;
-        });
+    const opcionesPagoAdmin = document.getElementById('pagoAdminInscritosOpciones');
+    if (selectPagoAdmin && opcionesPagoAdmin) {
+        opcionesPagoAdmin.replaceChildren(...listaInscritosGlobal.map(inscrito => {
+            const etiqueta = `${inscrito.nombre_completo} — C.I.: ${inscrito.ci}`;
+            return new Option(etiqueta, etiqueta);
+        }));
     }
 
     renderizarTablaInscritos();
@@ -1291,7 +1598,7 @@ async function cargarTodoElDashboard() {
         const comprobanteUrl = urlArchivoSegura(p.comprobante_url);
         tbodyIng.innerHTML += `
   <tr>
-    <td class="p-2">${new Date(p.created_at || p.fecha).toLocaleDateString()} ${new Date(p.created_at || p.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+    <td class="p-2">${escaparHtml(formatearFechaHora24(p.created_at || p.fecha))}</td>
     <td class="p-2 font-semibold">${escaparHtml(p.inscritos?.nombre_completo || 'Pago Directo')}</td>
     <td class="p-2 font-bold text-green-600">Bs ${escaparHtml(p.monto)}</td>
     <td class="p-2">${escaparHtml(p.observaciones || '-')}</td>
@@ -1314,7 +1621,7 @@ async function cargarTodoElDashboard() {
     (egresos || []).forEach(e => {
         tbodyEg.innerHTML += `
   <tr>
-    <td class="p-2">${new Date(e.created_at || e.fecha).toLocaleDateString()}</td>
+    <td class="p-2">${escaparHtml(formatearFechaDDMMYYYY(e.created_at || e.fecha))}</td>
     <td class="p-2 font-semibold text-gray-800">${escaparHtml(e.concepto)}</td>
     <td class="p-2"><span class="bg-red-50 text-red-700 font-bold px-2 py-0.5 rounded text-[10px]">${escaparHtml(e.categoria)}</span></td>
     <td class="p-2 font-bold text-red-600">Bs ${escaparHtml(e.monto)}</td>
@@ -1384,6 +1691,7 @@ function renderizarTablaInscritos() {
     const showFoto = document.getElementById('col_foto').checked;
     const showCi = document.getElementById('col_ci').checked;
     const showNombre = document.getElementById('col_nombre').checked;
+    const showGenero = document.getElementById('col_genero').checked;
     const showFecha = document.getElementById('col_fecha').checked;
     const showRol = document.getElementById('col_rol').checked;
     const showInscripcion = document.getElementById('col_inscripcion').checked;
@@ -1398,12 +1706,15 @@ function renderizarTablaInscritos() {
     const showAlergias = document.getElementById('col_alergias').checked;
     const showTutor = document.getElementById('col_tutor').checked;
     const showCarta = document.getElementById('col_carta').checked;
+    const showCartaDocumento = document.getElementById('col_cartaDocumento').checked;
+    const showFechaRegistro = document.getElementById('col_fechaRegistro').checked;
     const puedeVerSaldos = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' ||
         permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear;
     const ordenSeleccionado = document.getElementById('selOrdenInscritos').value;
     const campoOrden = !puedeVerSaldos && ordenSeleccionado === 'saldo' ? 'nombre_completo' : ordenSeleccionado;
     const showSaldo = puedeVerSaldos &&
         (document.getElementById('col_saldo').checked || campoOrden === 'saldo');
+    const showPrecio = puedeVerSaldos && document.getElementById('col_precio').checked;
     const showEquipo = document.getElementById('col_equipo').checked;
     const busqueda = (document.getElementById('txtBuscarInscrito')?.value || '').toLowerCase().trim();
 
@@ -1426,14 +1737,20 @@ function renderizarTablaInscritos() {
         return (i.nombre_completo || '').toLowerCase().includes(busqueda) ||
             (i.ci || '').toLowerCase().includes(busqueda) ||
             (i.celula || '').toLowerCase().includes(busqueda) ||
-            (i.equipo || '').toLowerCase().includes(busqueda);
+            (i.equipo || '').toLowerCase().includes(busqueda) ||
+            (i.genero || '').toLowerCase().includes(busqueda);
     });
 
     let listaOrdenada = [...listaFiltrada].sort((a, b) => {
         if (campoOrden === 'saldo') return obtenerSaldo(a) - obtenerSaldo(b);
+        if (campoOrden === 'precio_personalizado') return Number(a.precio_personalizado || 0) - Number(b.precio_personalizado || 0);
 
         let valA = a[campoOrden] || '';
         let valB = b[campoOrden] || '';
+        if (campoOrden === 'genero') {
+            valA = a.genero || '';
+            valB = b.genero || '';
+        }
         if (campoOrden === 'tipo_inscripcion') {
             valA = a.tipos_inscripcion?.nombre || '';
             valB = b.tipos_inscripcion?.nombre || '';
@@ -1447,10 +1764,12 @@ function renderizarTablaInscritos() {
         ${showFoto ? '<th class="p-2">Foto</th>' : ''}
         ${showCi ? '<th class="p-2">C.I.</th>' : ''}
         ${showNombre ? '<th class="p-2">Nombre Completo</th>' : ''}
+        ${showGenero ? '<th class="p-2">Género</th>' : ''}
         ${showFecha ? '<th class="p-2">Fecha Nac. (dd/mm/yyyy) / Edad</th>' : ''}
         ${showRol ? '<th class="p-2">Tipo / Rol</th>' : ''}
         ${showInscripcion ? '<th class="p-2">Inscripción</th>' : ''}
         ${showSaldo ? '<th class="p-2">Saldo</th>' : ''}
+        ${showPrecio ? '<th class="p-2">Precio personalizado</th>' : ''}
         ${showEquipo ? '<th class="p-2">Equipo</th>' : ''}
         ${showTel ? '<th class="p-2">Teléfono</th>' : ''}
         ${showCelula ? '<th class="p-2">Célula</th>' : ''}
@@ -1463,6 +1782,8 @@ function renderizarTablaInscritos() {
         ${showAlergias ? '<th class="p-2">Alergias</th>' : ''}
         ${showTutor ? '<th class="p-2">Tutor</th>' : ''}
         ${showCarta ? '<th class="p-2">Carta</th>' : ''}
+        ${showCartaDocumento ? '<th class="p-2">Documento de carta</th>' : ''}
+        ${showFechaRegistro ? '<th class="p-2">Fecha de registro</th>' : ''}
         <th class="p-2 text-center">Acciones</th>
     </tr>`;
 
@@ -1499,10 +1820,12 @@ function renderizarTablaInscritos() {
     ${showFoto ? `<td class="p-2">${urlArchivoSegura(i.foto_perfil_url) ? `<img src="${escaparHtml(urlArchivoSegura(i.foto_perfil_url))}" alt="Foto de ${escaparHtml(i.nombre_completo)}" loading="lazy" class="h-10 w-10 rounded-full border border-gray-200 object-cover">` : '<span class="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400"><i class="fa-solid fa-user"></i></span>'}</td>` : ''}
     ${showCi ? `<td class="p-2 font-bold">${escaparHtml(i.ci)}</td>` : ''}
     ${showNombre ? `<td class="p-2 font-semibold text-gray-800">${escaparHtml(i.nombre_completo)}</td>` : ''}
+    ${showGenero ? `<td class="p-2">${escaparHtml({ varon: 'Varón', mujer: 'Mujer', otro: 'Otro / Prefiero no decir' }[i.genero] || i.genero || '-')}</td>` : ''}
     ${showFecha ? `<td class="p-2 font-mono text-[11px]">${escaparHtml(i.fecha_nacimiento ? `${formatearFechaLatina(i.fecha_nacimiento)} (${edadTxt})` : '-')}</td>` : ''}
     ${showRol ? `<td class="p-2">${badgeRol}</td>` : ''}
     ${showInscripcion ? `<td class="p-2 font-bold text-indigo-900">${escaparHtml(i.tipos_inscripcion?.nombre || 'Estándar')}</td>` : ''}
     ${showSaldo ? `<td class="p-2 font-bold ${saldoColor}">Bs ${saldoFormateado}</td>` : ''}
+    ${showPrecio ? `<td class="p-2">${i.precio_personalizado !== null && i.precio_personalizado !== undefined ? `Bs ${escaparHtml(i.precio_personalizado)}` : '-'}</td>` : ''}
     ${showEquipo ? `<td class="p-2 font-bold text-indigo-700">${escaparHtml(i.equipo || 'Sin Asignar')}</td>` : ''}
     ${showTel ? `<td class="p-2">${escaparHtml(i.telefono || '-')}</td>` : ''}
     ${showCelula ? `<td class="p-2">${escaparHtml(i.celula || '-')}</td>` : ''}
@@ -1515,7 +1838,12 @@ function renderizarTablaInscritos() {
     ${showAlergias ? `<td class="p-2 text-red-600 font-semibold">${escaparHtml(i.alergias_medicina || '-')}</td>` : ''}
     ${showTutor ? `<td class="p-2">${i.tutor_nombre ? `${escaparHtml(i.tutor_nombre)} (${escaparHtml(i.tutor_telefono || '')})` : '-'}</td>` : ''}
     ${showCarta ? `<td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${colorBadge}">${escaparHtml(estadoCarta)}</span></td>` : ''}
+    ${showCartaDocumento ? `<td class="p-2">${urlArchivoSegura(i.carta_compromiso_url) ? `<a href="${escaparHtml(urlArchivoSegura(i.carta_compromiso_url))}" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-700 underline">Ver carta</a>` : '-'}</td>` : ''}
+    ${showFechaRegistro ? `<td class="p-2">${escaparHtml(formatearFechaDDMMYYYY(i.created_at))}</td>` : ''}
     <td class="p-2 text-center">
+      <button type="button" onclick="verInscrito(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="mr-1 rounded-lg border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-800 transition hover:bg-indigo-100" title="Ver datos y foto de ${escaparHtml(i.nombre_completo)}" aria-label="Ver datos y foto de ${escaparHtml(i.nombre_completo)}">
+        <i class="fa-solid fa-eye text-xs"></i>
+      </button>
       ${puedeEditarInscritos ? `<button onclick="abrirModalEditarCampamentista(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300 transition" title="Editar">
         <i class="fa-solid fa-pencil text-xs"></i>
       </button>` : ''}
@@ -2058,9 +2386,26 @@ async function ejecutarAcciónProtegida() {
     cargarTodoElDashboard();
 }
 
+function togglePagoInicialInscripcion(checkbox) {
+    const campos = document.getElementById('newPagoInicialCampos');
+    const monto = document.getElementById('newPagoInicialMonto');
+    const comprobante = document.getElementById('newPagoInicialComprobante');
+    if (!campos || !monto || !comprobante) return;
+    campos.classList.toggle('hidden', !checkbox.checked);
+    monto.required = checkbox.checked;
+    comprobante.required = checkbox.checked;
+    if (!checkbox.checked) {
+        monto.value = '';
+        comprobante.value = '';
+        document.getElementById('newPagoInicialObs').value = '';
+    }
+}
+
 async function crearNuevoCampamentista(e) {
     e.preventDefault();
     if (!tienePermisoAdmin('inscritosCrear')) return alert('No tienes permiso para crear campamentistas.');
+    const formulario = e.currentTarget;
+    if (formulario.dataset.guardando === 'true') return;
     const nom = document.getElementById('newNombre').value.trim();
     const celula = obtenerCelula('newCelula', 'newCelulaOtra');
     const fechaNacimientoEntrada = document.getElementById('newFechaNac').value.trim();
@@ -2073,35 +2418,113 @@ async function crearNuevoCampamentista(e) {
         ? calcularEdad(fechaNacVal) < 18
         : document.getElementById('newEsMenor').checked;
 
-    await db.from('inscritos').insert([{
-        ci: document.getElementById('newCi').value.trim(),
-        nombre_completo: nom,
-        genero: document.getElementById('newGenero').value || null,
-        fecha_nacimiento: fechaNacVal,
-        es_menor: esMenorVal,
-        telefono: document.getElementById('newTel').value.trim(),
-        celula: celula || null,
-        equipo: document.getElementById('newEquipo').value,
-        talla_polera: document.getElementById('newTalla').value,
-        tipo_inscripcion_id: document.getElementById('newTipoInscripcion').value || null,
-        precio_personalizado: document.getElementById('newPrecioManual').value || null,
-        es_staff: document.getElementById('newEsStaff').checked,
-        actividad_favorita: document.getElementById('newActividad').value,
-        habilidad_especial: document.getElementById('newHabilidad').value.trim(),
-        sabe_nadar: document.getElementById('newSabeNadar').value === 'true',
-        tutor_nombre: document.getElementById('newTutorNombre').value.trim(),
-        tutor_telefono: document.getElementById('newTutorTel').value.trim(),
-        contacto_emergencia: document.getElementById('newEmergencia').value.trim(),
-        alergias_medicina: document.getElementById('newAlergias').value.trim(),
-        estado_carta: 'Pendiente'
-    }]);
+    const registrarPagoInicial = document.getElementById('newPagoInicial').checked;
+    const montoPagoInicial = Number(document.getElementById('newPagoInicialMonto').value);
+    const archivoPagoInicial = document.getElementById('newPagoInicialComprobante').files[0];
+    if (registrarPagoInicial && (!Number.isFinite(montoPagoInicial) || montoPagoInicial <= 0)) {
+        return alert('Ingresa un monto de pago inicial mayor a cero.');
+    }
+    if (registrarPagoInicial && !archivoPagoInicial) {
+        return alert('Adjunta el comprobante del pago inicial.');
+    }
+    if (registrarPagoInicial && !validarArchivo(archivoPagoInicial)) return;
 
-    await registrarLogAuditoria('Nuevo Registro', 'Inscritos', `Inscribió a: ${nom}`);
-    alert('Registro guardado exitosamente.');
-    e.target.reset();
-    actualizarCampoOtraCelula(document.getElementById('newCelula'), 'newCelulaOtra');
-    toggleFormulario('formContenedorCampamentista');
-    cargarTodoElDashboard();
+    const boton = document.getElementById('btnGuardarInscripcionAdmin');
+    formulario.dataset.guardando = 'true';
+    boton.disabled = true;
+    let inscritoGuardado = false;
+    try {
+        const { data: nuevoInscrito, error: errorInscrito } = await db.from('inscritos').insert([{
+            ci: document.getElementById('newCi').value.trim(),
+            nombre_completo: nom,
+            genero: document.getElementById('newGenero').value || null,
+            fecha_nacimiento: fechaNacVal,
+            es_menor: esMenorVal,
+            telefono: document.getElementById('newTel').value.trim(),
+            celula: celula || null,
+            equipo: document.getElementById('newEquipo').value,
+            talla_polera: document.getElementById('newTalla').value,
+            tipo_inscripcion_id: document.getElementById('newTipoInscripcion').value || null,
+            precio_personalizado: document.getElementById('newPrecioManual').value || null,
+            es_staff: document.getElementById('newEsStaff').checked,
+            actividad_favorita: document.getElementById('newActividad').value,
+            habilidad_especial: document.getElementById('newHabilidad').value.trim(),
+            sabe_nadar: document.getElementById('newSabeNadar').value === 'true',
+            tutor_nombre: document.getElementById('newTutorNombre').value.trim(),
+            tutor_telefono: document.getElementById('newTutorTel').value.trim(),
+            contacto_emergencia: document.getElementById('newEmergencia').value.trim(),
+            alergias_medicina: document.getElementById('newAlergias').value.trim(),
+            estado_carta: 'Pendiente'
+        }]).select('id').single();
+
+        if (errorInscrito) {
+            console.error('Error creando inscripción:', errorInscrito);
+            return alert(`No se pudo guardar la inscripción: ${errorInscrito.message}`);
+        }
+        inscritoGuardado = true;
+
+        let errorPagoInicial = null;
+        if (registrarPagoInicial) {
+            let rutaComprobante = null;
+            try {
+                const archivo = await optimizarYComprimirImagen(archivoPagoInicial);
+                rutaComprobante = `inscripcion_${nombreArchivoAleatorio(archivo)}`;
+                const { error: errorCarga } = await db.storage.from('comprobantes').upload(rutaComprobante, archivo);
+                if (errorCarga) {
+                    errorPagoInicial = `No se pudo subir el comprobante: ${errorCarga.message}`;
+                } else {
+                    const { data: urlData } = db.storage.from('comprobantes').getPublicUrl(rutaComprobante);
+                    const observaciones = document.getElementById('newPagoInicialObs').value.trim();
+                    const { error: errorPago } = await db.from('pagos').insert([{
+                        inscrito_id: nuevoInscrito.id,
+                        monto: montoPagoInicial,
+                        estado: 'Pendiente',
+                        comprobante_url: urlData.publicUrl,
+                        observaciones: observaciones || 'Pago adjuntado durante la inscripción; pendiente de revisión.'
+                    }]);
+                    if (errorPago) {
+                        errorPagoInicial = `No se pudo registrar el pago: ${errorPago.message}`;
+                        const { error: errorLimpieza } = await db.storage.from('comprobantes').remove([rutaComprobante]);
+                        if (errorLimpieza) console.error('No se pudo limpiar el comprobante sin asociar:', errorLimpieza);
+                    }
+                }
+            } catch (error) {
+                console.error('Error guardando el comprobante inicial:', error);
+                errorPagoInicial = `No se pudo guardar el comprobante: ${error.message}`;
+            }
+        }
+
+        let errorAuditoria = null;
+        try {
+            await registrarLogAuditoria('Nuevo Registro', 'Inscritos', `Inscribió a: ${nom}`);
+        } catch (error) {
+            console.error('Error registrando auditoría de inscripción:', error);
+            errorAuditoria = error.message;
+        }
+        formulario.reset();
+        togglePagoInicialInscripcion(document.getElementById('newPagoInicial'));
+        actualizarCampoOtraCelula(document.getElementById('newCelula'), 'newCelulaOtra');
+        toggleFormulario('formContenedorCampamentista');
+        cargarTodoElDashboard();
+
+        if (errorPagoInicial || errorAuditoria) {
+            const detalles = [errorPagoInicial, errorAuditoria && `No se pudo registrar la auditoría: ${errorAuditoria}`]
+                .filter(Boolean).join('\n');
+            alert(`La inscripción de ${nom} sí se guardó. No vuelvas a inscribir a la persona.\n\n${detalles}${errorPagoInicial ? '\nRegistra el pago desde el módulo de Ingresos.' : ''}`);
+        } else {
+            alert(registrarPagoInicial
+                ? 'Inscripción guardada. El pago inicial quedó pendiente de revisión.'
+                : 'Registro guardado exitosamente.');
+        }
+    } catch (error) {
+        console.error('Error procesando inscripción:', error);
+        alert(inscritoGuardado
+            ? `La inscripción de ${nom} sí se guardó. No vuelvas a inscribir a la persona. Actualiza el panel y revisa sus datos. Detalle: ${error.message}`
+            : `No se pudo guardar la inscripción: ${error.message}`);
+    } finally {
+        formulario.dataset.guardando = 'false';
+        boton.disabled = false;
+    }
 }
 
 async function cargarRolesYAdmins() {
@@ -2210,27 +2633,221 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('formContenedorRol').classList.remove('hidden');
 }
 
-async function procesarCarta(id, nuevoEstado, nombre) {
+async function procesarPago(id, estado, nombre, monto, boton) {
     if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
-    const { error } = await db.from('inscritos').update({ estado_carta: nuevoEstado }).eq('id', id);
-    if (error) {
-        console.error('Error actualizando estado de carta:', error);
-        return alert(`No se pudo actualizar la carta: ${error.message}`);
-    }
-    await registrarLogAuditoria('Revisión Carta', 'Pendientes', `Marcó la carta de ${nombre} como: ${nuevoEstado}`);
-    alert(`Carta marcada como: ${nuevoEstado}`);
-    cargarTodoElDashboard();
-}
-
-async function procesarPago(id, estado, nombre, monto) {
-    if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
-    const { error } = await db.from('pagos').update({ estado }).eq('id', id);
-    if (error) {
+    const fila = boton?.closest('tr');
+    const botonesFila = [...(fila?.querySelectorAll('button') || [])];
+    if (botonesFila.some(elemento => elemento.disabled)) return;
+    const restablecerBotones = () => botonesFila.forEach(elemento => {
+        elemento.disabled = false;
+        elemento.classList.remove('cursor-wait', 'opacity-60');
+    });
+    botonesFila.forEach(elemento => {
+        elemento.disabled = true;
+        elemento.classList.add('cursor-wait', 'opacity-60');
+    });
+    const etiquetaOriginal = boton?.textContent;
+    if (boton) boton.textContent = '…';
+    let resultado;
+    try {
+        resultado = await db.from('pagos')
+            .update({ estado })
+            .eq('id', id)
+            .eq('estado', 'Pendiente')
+            .select('id')
+            .maybeSingle();
+    } catch (error) {
+        restablecerBotones();
+        if (boton && etiquetaOriginal !== undefined) boton.textContent = etiquetaOriginal;
         console.error('Error actualizando estado del pago:', error);
         return alert(`No se pudo actualizar el pago: ${error.message}`);
     }
+    const { data, error } = resultado;
+    if (error) {
+        restablecerBotones();
+        if (boton && etiquetaOriginal !== undefined) boton.textContent = etiquetaOriginal;
+        console.error('Error actualizando estado del pago:', error);
+        return alert(`No se pudo actualizar el pago: ${error.message}`);
+    }
+    if (!data) {
+        restablecerBotones();
+        alert('Este comprobante ya fue procesado. Se actualizará la lista.');
+        await cargarTodoElDashboard();
+        return;
+    }
     await registrarLogAuditoria('Revisión Pago', 'Pendientes', `Marcó abono de Bs ${monto} de ${nombre} como: ${estado}`);
-    cargarTodoElDashboard();
+    await cargarTodoElDashboard();
+}
+
+async function cargarCartasAdmin() {
+    if (!tienePermisoAdmin('solicitudes')) {
+        return alert('No tienes permiso para gestionar cartas de compromiso.');
+    }
+    const parametros = {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion
+    };
+    const [plantillasResult, cartasResult] = await Promise.all([
+        db.rpc('jc_admin_listar_plantillas_cartas', parametros),
+        db.rpc('jc_admin_listar_cartas_recibidas', parametros)
+    ]);
+
+    if (plantillasResult.error) {
+        console.error('Error cargando plantillas de cartas:', plantillasResult.error);
+        document.getElementById('estadoPlantillasCartasAdmin').textContent =
+            `No se pudieron cargar las plantillas: ${plantillasResult.error.message}`;
+    } else {
+        plantillasCartasAdminGlobal = Array.isArray(plantillasResult.data) ? plantillasResult.data : [];
+        renderizarPlantillasCartasAdmin();
+    }
+
+    if (cartasResult.error) {
+        console.error('Error cargando cartas recibidas:', cartasResult.error);
+        document.getElementById('estadoCartasAdmin').textContent =
+            `No se pudo cargar el historial: ${cartasResult.error.message}`;
+    } else {
+        cartasAdminGlobal = Array.isArray(cartasResult.data) ? cartasResult.data : [];
+        renderizarCartasAdmin();
+    }
+}
+
+function renderizarPlantillasCartasAdmin() {
+    ['mayores', 'menores'].forEach(categoria => {
+        const sufijo = categoria === 'mayores' ? 'Mayores' : 'Menores';
+        const plantilla = plantillasCartasAdminGlobal.find(item => item.categoria === categoria);
+        const url = urlArchivoSegura(plantilla?.url);
+        const checkbox = document.getElementById(`habilitarPlantillaCarta${sufijo}`);
+        const estado = document.getElementById(`estadoPlantillaCarta${sufijo}`);
+        const enlace = document.getElementById(`enlacePlantillaCarta${sufijo}`);
+        if (checkbox) checkbox.checked = Boolean(plantilla?.habilitada);
+        if (url) {
+            enlace.href = url;
+            enlace.classList.remove('hidden');
+            estado.textContent = plantilla.habilitada
+                ? 'Plantilla cargada y disponible para descarga.'
+                : 'Plantilla cargada, pero las descargas están deshabilitadas.';
+        } else {
+            enlace?.classList.add('hidden');
+            enlace?.removeAttribute('href');
+            estado.textContent = 'No se ha cargado una plantilla PDF.';
+        }
+    });
+}
+
+async function guardarPlantillaCartaAdmin(categoria) {
+    if (!tienePermisoAdmin('solicitudes')) {
+        return alert('No tienes permiso para gestionar cartas de compromiso.');
+    }
+    if (!['mayores', 'menores'].includes(categoria)) return;
+    const sufijo = categoria === 'mayores' ? 'Mayores' : 'Menores';
+    const input = document.getElementById(`archivoPlantillaCarta${sufijo}`);
+    const boton = document.getElementById(`btnGuardarPlantillaCarta${sufijo}`);
+    const estado = document.getElementById('estadoPlantillasCartasAdmin');
+    const archivo = input.files?.[0];
+    let url = plantillasCartasAdminGlobal.find(item => item.categoria === categoria)?.url || null;
+    boton.disabled = true;
+    try {
+        if (archivo) {
+            if (archivo.type !== 'application/pdf' || !archivo.name.toLocaleLowerCase('es').endsWith('.pdf') ||
+                archivo.size > 10 * 1024 * 1024) {
+                throw new Error('Selecciona un archivo PDF válido de hasta 10 MB.');
+            }
+            const ruta = `plantillas/${categoria}/${crypto.randomUUID()}.pdf`;
+            const { error: errorSubida } = await db.storage.from('cartas').upload(ruta, archivo, {
+                cacheControl: '3600',
+                upsert: false,
+                contentType: 'application/pdf'
+            });
+            if (errorSubida) throw errorSubida;
+            url = urlArchivoSegura(db.storage.from('cartas').getPublicUrl(ruta).data?.publicUrl);
+            if (!url) throw new Error('Storage no devolvió una URL pública válida.');
+        }
+
+        const { data, error } = await db.rpc('jc_admin_guardar_plantilla_carta', {
+            p_admin_id: String(adminSesion?.id || ''),
+            p_password_hash: adminHashSesion,
+            p_categoria: categoria,
+            p_url: url,
+            p_habilitada: document.getElementById(`habilitarPlantillaCarta${sufijo}`).checked
+        });
+        if (error) throw error;
+        if (data !== true) throw new Error('No se confirmó el guardado de la plantilla.');
+
+        const plantilla = { categoria, url, habilitada: document.getElementById(`habilitarPlantillaCarta${sufijo}`).checked };
+        const indice = plantillasCartasAdminGlobal.findIndex(item => item.categoria === categoria);
+        if (indice >= 0) plantillasCartasAdminGlobal[indice] = plantilla;
+        else plantillasCartasAdminGlobal.push(plantilla);
+        input.value = '';
+        renderizarPlantillasCartasAdmin();
+        estado.textContent = `Plantilla para ${categoria} guardada.`;
+        await registrarLogAuditoria('Actualización plantilla de carta', 'Cartas',
+            `Actualizó la plantilla de compromiso para ${categoria}.`);
+    } catch (error) {
+        console.error('Error guardando plantilla de carta:', error);
+        estado.textContent = `No se pudo guardar la plantilla: ${error.message}`;
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+function renderizarCartasAdmin() {
+    const tbody = document.getElementById('tblCartasAdmin');
+    if (!tbody) return;
+    const busqueda = (document.getElementById('buscarCartaAdmin')?.value || '').trim().toLocaleLowerCase('es');
+    const estadoFiltro = document.getElementById('filtroEstadoCartaAdmin')?.value || '';
+    const cartas = cartasAdminGlobal.filter(carta => {
+        const coincideEstado = !estadoFiltro || carta.estado === estadoFiltro;
+        const texto = `${carta.nombre_completo || ''} ${carta.ci || ''}`.toLocaleLowerCase('es');
+        return coincideEstado && (!busqueda || texto.includes(busqueda));
+    });
+    const estado = document.getElementById('estadoCartasAdmin');
+    if (estado) estado.textContent = `${cartas.length} de ${cartasAdminGlobal.length} carta(s) mostrada(s).`;
+    tbody.innerHTML = cartas.length ? cartas.map(carta => {
+        const url = urlArchivoSegura(carta.carta_url);
+        const fecha = formatearFechaHora24(carta.recibida_en);
+        const color = carta.estado === 'Aprobada' ? 'bg-green-100 text-green-800'
+            : carta.estado === 'Rechazada' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-900';
+        const botones = carta.estado === 'En Revisión' ? `
+            <button onclick="procesarCartaAdmin(decodeURIComponent('${argumentoSeguroJs(carta.id)}'), 'Aprobada', decodeURIComponent('${argumentoSeguroJs(carta.nombre_completo)}'), this)" class="rounded bg-green-600 px-2 py-1 font-bold text-white">Aprobar</button>
+            <button onclick="procesarCartaAdmin(decodeURIComponent('${argumentoSeguroJs(carta.id)}'), 'Rechazada', decodeURIComponent('${argumentoSeguroJs(carta.nombre_completo)}'), this)" class="rounded bg-red-600 px-2 py-1 font-bold text-white">Rechazar</button>` : '';
+        return `<tr>
+            <td class="p-2 font-mono text-[10px]">${escaparHtml(fecha)}</td>
+            <td class="p-2">${escaparHtml(carta.ci || '-')}</td>
+            <td class="p-2 font-semibold">${escaparHtml(carta.nombre_completo || 'Registro no disponible')}</td>
+            <td class="p-2"><span class="rounded-full px-2 py-1 text-[10px] font-bold ${color}">${escaparHtml(carta.estado)}</span></td>
+            <td class="p-2">${url ? `<a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-700 underline">Ver carta</a>` : 'Archivo no disponible'}</td>
+            <td class="p-2"><div class="flex justify-center gap-1">${botones}</div></td>
+        </tr>`;
+    }).join('') : '<tr><td colspan="6" class="p-4 text-center text-gray-500">No se encontraron cartas con esos filtros.</td></tr>';
+}
+
+async function procesarCartaAdmin(id, nuevoEstado, nombre, boton) {
+    if (!tienePermisoAdmin('solicitudes')) return alert('No tienes permiso para gestionar solicitudes.');
+    const fila = boton?.closest('tr');
+    const botones = [...(fila?.querySelectorAll('button') || [])];
+    if (botones.some(elemento => elemento.disabled)) return;
+    botones.forEach(elemento => {
+        elemento.disabled = true;
+        elemento.classList.add('cursor-wait', 'opacity-60');
+    });
+    const { data, error } = await db.rpc('jc_admin_revisar_carta_recibida', {
+            p_admin_id: String(adminSesion?.id || ''),
+            p_password_hash: adminHashSesion,
+            p_carta_id: id,
+            p_estado: nuevoEstado
+        }).catch(error => ({ data: null, error }));
+    if (error || data !== true) {
+        botones.forEach(elemento => {
+            elemento.disabled = false;
+            elemento.classList.remove('cursor-wait', 'opacity-60');
+        });
+        console.error('Error actualizando estado de carta:', error || 'La carta ya fue revisada.');
+        alert(error ? `No se pudo actualizar la carta: ${error.message}` : 'Esta carta ya fue revisada. Se actualizará el historial.');
+        await cargarCartasAdmin();
+        return;
+    }
+    await registrarLogAuditoria('Revisión Carta', 'Cartas', `Marcó la carta de ${nombre} como: ${nuevoEstado}`);
+    await Promise.all([cargarCartasAdmin(), cargarTodoElDashboard()]);
 }
 
 const REGLAS_BUCKET = 'documentos-campamento';
