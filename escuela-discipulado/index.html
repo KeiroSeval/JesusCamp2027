@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123c3a">
+    <title>Escuela de discipulado · Iglesia MRMPH</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="./"><span class="brand-icon"><i class="fa-solid fa-church"></i></span>
+            <span><strong id="brandName">Escuela de discipulado</strong><small>Iglesia MRMPH · Formación cristiana</small></span>
+        </a>
+        <div class="top-actions">
+            <a class="quiet-link" href="../iglesia-mrmph/"><i class="fa-solid fa-arrow-left"></i> Iglesia MRMPH</a>
+            <span id="adminName" class="admin-name hidden"></span>
+            <button id="openPasswordChange" class="button button-outline hidden" type="button">Cambiar contraseña</button>
+            <button id="logoutButton" class="button button-outline hidden" type="button">Salir</button>
+        </div>
+    </header>
+
+    <main>
+        <section id="loginSection" class="login-card">
+            <div class="login-icon"><i class="fa-solid fa-user-lock"></i></div>
+            <p class="eyebrow">MÓDULO INDEPENDIENTE</p>
+            <h1>Escuela de discipulado</h1>
+            <p class="muted">Ingresa con una cuenta habilitada para este proyecto por Iglesia MRMPH.</p>
+            <form id="loginForm" class="form-stack">
+                <label>Usuario<input id="loginUser" autocomplete="username" maxlength="60" required></label>
+                <label>Contraseña<input id="loginPassword" type="password" autocomplete="current-password" maxlength="128" required></label>
+                <button class="button button-primary full-width" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Ingresar</button>
+            </form>
+            <p id="loginMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="firstLoginSection" class="login-card hidden">
+            <div class="login-icon"><i class="fa-solid fa-lock"></i></div>
+            <p class="eyebrow">PRIMER INGRESO</p>
+            <h1>Actualiza tu contraseña</h1>
+            <p class="muted">Por seguridad, debes cambiar la contraseña inicial antes de continuar.</p>
+            <form id="firstLoginPasswordForm" class="form-stack">
+                <label>Nueva contraseña<input id="firstNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <label>Repetir contraseña<input id="firstRepeatPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <button class="button button-primary full-width" type="submit">Guardar y continuar</button>
+            </form>
+            <p id="firstPasswordMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="passwordChangeSection" class="login-card hidden">
+            <h2>Cambiar contraseña</h2>
+            <form id="passwordChangeForm" class="form-stack">
+                <label>Contraseña actual<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+                <label>Nueva contraseña<input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <label>Repetir nueva contraseña<input id="repeatPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <div class="button-row"><button id="cancelPasswordChange" class="button button-outline" type="button">Cancelar</button><button class="button button-primary" type="submit">Actualizar en todas las plataformas</button></div>
+            </form>
+            <p id="passwordChangeMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="studentSection" class="app-shell hidden">
+            <div class="welcome-row">
+                <div><p class="eyebrow">PORTAL DEL ALUMNO</p><h1 id="studentName">Mis estudios</h1><p class="muted">Consulta tus clases, asistencia y calificaciones.</p></div>
+            </div>
+            <div class="content-card">
+                <h2>Mis clases</h2>
+                <div class="table-wrap"><table><thead><tr><th>Clase</th><th>Período</th><th>Días</th><th>Hora</th></tr></thead><tbody id="studentClasses"></tbody></table></div>
+            </div>
+            <div class="content-card">
+                <h2>Mi asistencia</h2>
+                <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Clase</th><th>Tema</th><th>Estado</th><th>Observación</th></tr></thead><tbody id="studentAttendance"></tbody></table></div>
+            </div>
+            <div class="content-card">
+                <h2>Mis calificaciones</h2>
+                <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Clase</th><th>Período</th><th>Actividad</th><th>Nota</th><th>Observación</th></tr></thead><tbody id="studentGrades"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="appSection" class="app-shell hidden">
+            <div class="welcome-row">
+                <div><p class="eyebrow">ESCUELA DE DISCIPULADO · IGLESIA MRMPH</p><h1 id="pageTitle">Escuela de discipulado</h1>
+                    <p class="muted">Administra personas, grupos, períodos, asistencia y calificaciones desde un solo lugar.</p></div>
+                <div id="syncState" class="sync-state"><span class="status-dot"></span><span id="syncStateLabel">Validando conexión</span></div>
+            </div>
+            <nav class="tabs" aria-label="Secciones">
+                <button class="tab active" data-tab="inicio"><i class="fa-solid fa-house"></i> Resumen</button>
+                <button class="tab" data-tab="personas"><i class="fa-solid fa-users"></i> Personas</button>
+                <button class="tab" data-tab="asistencia"><i class="fa-solid fa-calendar-check"></i> Asistencia</button>
+                <button class="tab" data-tab="notas"><i class="fa-solid fa-square-poll-vertical"></i> Calificaciones</button>
+                <button class="tab" data-tab="configuracion"><i class="fa-solid fa-sliders"></i> Configuración</button>
+                <button id="navAdministradores" class="tab hidden" data-tab="administradores"><i class="fa-solid fa-user-shield"></i> Administradores</button>
+            </nav>
+
+            <section id="panel-inicio" class="panel">
+                <div class="metric-grid">
+                    <article class="metric-card"><span>Personas activas</span><strong id="metricPeople">0</strong><i class="fa-solid fa-people-group"></i></article>
+                    <article class="metric-card"><span>Grupos activos</span><strong id="metricGroups">0</strong><i class="fa-solid fa-layer-group"></i></article>
+                    <article class="metric-card"><span>Período activo</span><strong id="metricTerm" class="metric-text">Sin configurar</strong><i class="fa-solid fa-calendar-days"></i></article>
+                    <article class="metric-card"><span>Reuniones registradas</span><strong id="metricMeetings">0</strong><i class="fa-solid fa-calendar-check"></i></article>
+                </div>
+                <div class="content-card">
+                    <div class="section-heading"><div><p class="eyebrow">INICIO RÁPIDO</p><h2>¿Qué deseas registrar?</h2></div></div>
+                    <div class="quick-actions">
+                        <button class="quick-action" data-go="personas"><i class="fa-solid fa-user-plus"></i><span><b>Agregar persona</b><small>Ampliar el padrón de la iglesia</small></span><i class="fa-solid fa-arrow-right"></i></button>
+                        <button class="quick-action" data-go="asistencia"><i class="fa-solid fa-clipboard-check"></i><span><b>Tomar asistencia</b><small>Registrar asistencia de una reunión</small></span><i class="fa-solid fa-arrow-right"></i></button>
+                        <button class="quick-action" data-go="notas"><i class="fa-solid fa-pen-to-square"></i><span><b>Ingresar calificaciones</b><small>Evaluar una actividad del grupo</small></span><i class="fa-solid fa-arrow-right"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="panel-personas" class="panel hidden">
+                <div class="section-heading"><div><p class="eyebrow">PADRÓN</p><h2>Personas y matrículas</h2><p class="muted">El padrón de iglesia es independiente. Puedes enlazar opcionalmente a una persona de inscritos.</p></div></div>
+                <div class="two-column">
+                    <form id="personForm" class="content-card form-stack">
+                        <h3 id="personFormTitle">Agregar persona</h3>
+                        <input id="personId" type="hidden">
+                        <label>C.I. del alumno<input id="personCi" maxlength="24" required></label>
+                        <label>Nombre completo<input id="personName" maxlength="160" required></label>
+                        <div class="form-grid">
+                            <label>Fecha de nacimiento<input id="personBirth" type="date"></label>
+                            <label>Teléfono<input id="personPhone" maxlength="40"></label>
+                        </div>
+                        <label>Importar / vincular desde JC2027 (opcional)<select id="campPerson"><option value="">Sin vínculo</option></select></label>
+                        <label class="check-line"><input id="enableStudentAccount" type="checkbox"> Crear cuenta del alumno (usuario y contraseña inicial: C.I.; deberá cambiarla al ingresar)</label>
+                        <div class="form-grid">
+                            <label>Matricular en grupo<select id="personGroup"><option value="">No matricular</option></select></label>
+                            <label>Período<select id="personTerm"><option value="">Selecciona período</option></select></label>
+                        </div>
+                        <label class="check-line"><input id="personActive" type="checkbox" checked> Persona activa</label>
+                        <div class="button-row"><button id="cancelPersonEdit" class="button button-outline hidden" type="button">Cancelar</button><button class="button button-primary" type="submit">Guardar persona</button></div>
+                        <p id="personMessage" class="message" role="status"></p>
+                    </form>
+                    <div class="content-card">
+                        <div class="table-heading"><h3>Padrón de personas</h3><input id="peopleSearch" class="search-input" type="search" placeholder="Buscar nombre..."></div>
+                        <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Grupo / período</th><th>Estado</th><th></th></tr></thead><tbody id="peopleTable"></tbody></table></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="panel-asistencia" class="panel hidden">
+                <div class="section-heading"><div><p class="eyebrow">CONTROL DE ASISTENCIA</p><h2>Registro por reunión</h2><p class="muted">Crea la reunión y marca presente, tardanza, justificado o ausente para cada matriculado.</p></div></div>
+                <form id="meetingForm" class="content-card">
+                    <div class="form-grid form-grid-wide">
+                        <label>Grupo<select id="attendanceGroup" required><option value="">Selecciona grupo</option></select></label>
+                        <label>Período<select id="attendanceTerm" required><option value="">Selecciona período</option></select></label>
+                        <label>Fecha<input id="meetingDate" type="date" required></label>
+                        <label>Tema de la reunión<input id="meetingTheme" maxlength="180" placeholder="Ej. El buen samaritano"></label>
+                    </div>
+                    <div class="button-row"><button class="button button-primary" type="submit"><i class="fa-solid fa-list-check"></i> Abrir lista de asistencia</button></div>
+                </form>
+                <form id="attendanceForm" class="content-card hidden">
+                    <input id="meetingId" type="hidden">
+                    <div class="table-heading"><div><h3 id="attendanceHeading">Lista</h3><p class="muted">Cada matriculado debe tener un estado seleccionado.</p></div><button class="button button-primary" type="submit">Guardar asistencia</button></div>
+                    <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Estado</th><th>Observación</th></tr></thead><tbody id="attendanceTable"></tbody></table></div>
+                    <p id="attendanceMessage" class="message" role="status"></p>
+                </form>
+            </section>
+
+            <section id="panel-notas" class="panel hidden">
+                <div class="section-heading"><div><p class="eyebrow">EVALUACIÓN</p><h2>Calificaciones</h2><p class="muted">La escala actual es <span id="scaleLabel">0–100</span>; puedes cambiarla en Configuración.</p></div></div>
+                <div class="two-column">
+                    <div class="content-card form-stack">
+                        <h3>Actividad evaluable</h3>
+                        <form id="evaluationForm" class="form-stack">
+                            <div class="form-grid">
+                                <label>Grupo<select id="evaluationGroup" required><option value="">Selecciona grupo</option></select></label>
+                                <label>Período<select id="evaluationTerm" required><option value="">Selecciona período</option></select></label>
+                            </div>
+                            <label>Nombre de actividad<input id="evaluationName" maxlength="120" required placeholder="Ej. Evaluación del tema 1"></label>
+                            <div class="form-grid">
+                                <label>Fecha<input id="evaluationDate" type="date" required></label>
+                                <label>Descripción<input id="evaluationDescription" maxlength="240"></label>
+                            </div>
+                            <button class="button button-secondary" type="submit"><i class="fa-solid fa-plus"></i> Crear / actualizar actividad</button>
+                        </form>
+                    </div>
+                    <div class="content-card form-stack">
+                        <h3>Registrar calificaciones</h3>
+                        <label>Actividad<select id="gradeEvaluation" required><option value="">Selecciona actividad</option></select></label>
+                        <div id="gradeList" class="grade-list muted">Selecciona una actividad para ver su grupo.</div>
+                        <button id="saveGrades" class="button button-primary hidden" type="button">Guardar calificaciones</button>
+                        <p id="gradeMessage" class="message" role="status"></p>
+                    </div>
+                </div>
+                <div class="content-card">
+                    <div class="table-heading"><div><h3>Historial de calificaciones</h3><p class="muted">Solo muestra notas dentro de la escala configurada.</p></div><button id="exportGrades" class="button button-outline" type="button"><i class="fa-solid fa-download"></i> Exportar CSV</button></div>
+                    <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Grupo</th><th>Período</th><th>Actividad</th><th>Fecha</th><th>Nota</th></tr></thead><tbody id="gradesTable"></tbody></table></div>
+                </div>
+            </section>
+
+            <section id="panel-configuracion" class="panel hidden">
+                <div class="section-heading"><div><p class="eyebrow">PARAMETRIZACIÓN</p><h2>Configuración</h2><p class="muted">Ajusta los grupos, períodos y la escala de evaluación según la organización de tu iglesia.</p></div></div>
+                <div class="two-column">
+                    <form id="configForm" class="content-card form-stack">
+                        <h3>Datos generales y escala</h3>
+                        <label>Nombre de la escuela<input id="churchName" maxlength="120" required></label>
+                        <div class="form-grid">
+                            <label>Nota mínima<input id="gradeMin" type="number" step="0.01" required></label>
+                            <label>Nota máxima<input id="gradeMax" type="number" step="0.01" required></label>
+                        </div>
+                        <button class="button button-primary" type="submit">Guardar configuración</button>
+                        <p id="configMessage" class="message" role="status"></p>
+                    </form>
+                    <form id="groupForm" class="content-card form-stack">
+                        <h3>Crear grupo o clase</h3>
+                        <label>Nombre<input id="groupName" maxlength="100" required placeholder="Ej. Escuela bíblica infantil"></label>
+                        <div class="form-grid">
+                            <label>Tipo<input id="groupType" maxlength="50" value="Clase" placeholder="Ministerio, clase..."></label>
+                            <label>Nivel / edad<input id="groupLevel" maxlength="80" placeholder="Ej. 8 a 12 años"></label>
+                        </div>
+                        <label>Descripción<input id="groupDescription" maxlength="200"></label>
+                        <fieldset class="schedule-fieldset">
+                            <legend>Días y hora de clase</legend>
+                            <div class="weekday-options">
+                                <label><input type="checkbox" name="classWeekday" value="1"> Lun</label>
+                                <label><input type="checkbox" name="classWeekday" value="2"> Mar</label>
+                                <label><input type="checkbox" name="classWeekday" value="3"> Mié</label>
+                                <label><input type="checkbox" name="classWeekday" value="4"> Jue</label>
+                                <label><input type="checkbox" name="classWeekday" value="5"> Vie</label>
+                                <label><input type="checkbox" name="classWeekday" value="6"> Sáb</label>
+                                <label><input type="checkbox" name="classWeekday" value="0"> Dom</label>
+                            </div>
+                            <label>Hora de inicio<input id="groupStartTime" type="time"></label>
+                        </fieldset>
+                        <button class="button button-secondary" type="submit">Crear grupo</button>
+                        <div id="groupList" class="tag-list"></div>
+                    </form>
+                    <form id="termForm" class="content-card form-stack">
+                        <h3>Crear período</h3>
+                        <label>Nombre<input id="termName" maxlength="100" required placeholder="Ej. Gestión 2027"></label>
+                        <div class="form-grid">
+                            <label>Desde<input id="termStart" type="date" required></label>
+                            <label>Hasta<input id="termEnd" type="date" required></label>
+                        </div>
+                        <button class="button button-secondary" type="submit">Crear período</button>
+                        <div id="termList" class="tag-list"></div>
+                    </form>
+                    <form id="holidayForm" class="content-card form-stack">
+                        <h3>Configurar día feriado</h3>
+                        <label>Nombre del feriado<input id="holidayName" maxlength="100" required placeholder="Ej. Feriado nacional"></label>
+                        <label>Fecha<input id="holidayDate" type="date" required></label>
+                        <button class="button button-secondary" type="submit">Guardar feriado</button>
+                        <div id="holidayList" class="tag-list"></div>
+                        <p id="holidayMessage" class="message" role="status"></p>
+                    </form>
+                </div>
+            </section>
+            <section id="panel-administradores" class="panel hidden">
+                <div class="section-heading"><div><p class="eyebrow">ACCESOS DEL PROYECTO</p><h2>Crear cuenta de Escuela de discipulado</h2>
+                    <p class="muted">La cuenta nueva tendrá acceso únicamente a esta Escuela. También aparecerá en el panel central Iglesia MRMPH.</p></div></div>
+                <form id="projectUserForm" class="content-card form-stack">
+                    <div class="form-grid">
+                        <label>Nombre completo<input id="projectUserName" maxlength="120" required></label>
+                        <label>Usuario<input id="projectUserLogin" maxlength="60" required></label>
+                        <label>Contraseña inicial<input id="projectUserPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                        <label>Teléfono<input id="projectUserPhone" maxlength="40"></label>
+                    </div>
+                    <div class="button-row"><button class="button button-primary" type="submit"><i class="fa-solid fa-user-plus"></i> Crear cuenta</button></div>
+                    <p id="projectUserMessage" class="message" role="status"></p>
+                </form>
+            </section>
+        </section>
+        <p id="globalMessage" class="global-message" role="status"></p>
+    </main>
+    <script src="app.js"></script>
+</body>
+</html>

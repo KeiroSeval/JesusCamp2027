@@ -119,9 +119,84 @@ esquema.
   `jc_admin_guardar_sanciones_diarias`; requiere las migraciones previas de
   participantes y permisos.
 
-Esta aplicación todavía usa el acceso administrativo propio con SHA-256 en el
-navegador. Las funciones de esta migración comprueban esa credencial para las
-operaciones administrativas, pero no sustituyen una migración completa a
-Supabase Auth, ni las políticas RLS ya revisadas en las tablas antiguas. Revisar
-las políticas y la configuración de Storage en un entorno de prueba antes del
-despliegue productivo.
+JC2027 comparte la credencial administrativa con Iglesia MRMPH después de
+aplicar las migraciones de identidad. Las RPC administrativas validan la cuenta
+global y el cambio obligatorio de contraseña, pero las tablas antiguas y los
+permisos RLS existentes aún requieren una revisión independiente antes de usar
+datos reales.
+
+## Buzón de errores y sugerencias
+
+Aplica al final `database/migrations/20261204_buzon_errores_sugerencias.sql`.
+Los campamentistas encuentran **Observaciones y reportes** como módulo en su
+perfil; allí solo ven sus reportes pendientes/en revisión y pueden añadir más
+hasta el máximo configurado. El panel administrativo separa **Reportar
+observaciones** de **Ver y administrar buzón central**, para que un rol pueda
+reportar sin acceder a los reportes de otras personas. Quienes tienen acceso
+central pueden cambiar estados y configurar el máximo pendiente por usuario
+(por defecto 3, entre 1 y 50). Los límites se validan en la base de datos y se
+aplican tanto a campamentistas como a administradores. Reportes resueltos o
+cerrados dejan de contar para ese límite.
+
+Después de la migración del buzón y de las migraciones previas del cronograma,
+aplica `database/migrations/20261204_portal_cronograma_adjuntos.sql`. Agrega
+hasta 3 imágenes JPG, PNG o WebP por reporte (máximo 3 MB cada una), y permite
+que quienes tienen `cronogramaConfig` configuren el modo **Mostrar solo el
+cronograma en Inicio**. En ese modo se ocultan los avisos y resúmenes únicamente
+en Inicio; los demás módulos siguen disponibles. Las imágenes están en un bucket
+público: cualquier persona que obtenga su URL podrá verlas. Revisa esta
+implicación de privacidad y las políticas de Storage antes de desplegar.
+
+## Iglesia MRMPH, identidad global y Escuela de discipulado
+
+Después de las migraciones base de JC2027, aplica estos scripts manualmente en
+Supabase y en este orden:
+
+1. `database/migrations/20261206_iglesia_mrmph_central.sql`
+2. `database/migrations/20261206_escuela_discipulado.sql`
+3. `database/migrations/20261206_jc_gestiones.sql`
+4. `database/migrations/20261206_identidad_global_personas.sql`
+5. `database/migrations/20261206_escuela_clases_feriados.sql`
+6. `database/migrations/20261207_credenciales_globales.sql`
+7. `database/migrations/20261207_jc_gestion_cartas_permiso.sql`
+8. `database/migrations/20261207_jc_sugerencia_inscrito_gestion.sql`
+9. `database/migrations/20261207_jc_cupos_camas.sql`
+10. `database/migrations/20261207_jc_fotos_inscritos.sql`
+
+La central importa administradores existentes, registra proyectos y sincroniza
+altas/cambios de administradores JC. La migración de gestiones guarda los datos
+operativos por período; el selector guarda la gestión activa y reactiva
+campamentistas de períodos anteriores como inscripciones nuevas, sin pagos,
+equipo ni carta anterior. La identidad global unifica C.I., nombre, nacimiento y
+teléfono entre JC y Escuela. Escuela mantiene sus clases, feriados, asistencia
+y calificaciones, y permite importar personas de la gestión JC actual o de una
+anterior. Al salir del campo C.I. al inscribir, JC busca una coincidencia en
+gestiones anteriores y permite rellenar datos personales y de contacto sin
+copiar la asignación del período previo.
+
+La migración `20261207_jc_cupos_camas.sql` debe ejecutarse después de las
+migraciones anteriores. Agrega el indicador de cama a las categorías, cupos por
+género y gestión, validación de servidor, y el flujo opcional de pago completo
+previo con lista de espera y admisión manual. El requisito de pago completo
+inicia desactivado; la capacidad se configura desde Categorías. Los pagos
+aprobados en espera se incluyen en los ingresos sin reservar cama, y al admitir
+a la persona se trasladan a Pagos para evitar duplicarlos. Las inscripciones
+nuevas solo aceptan varón o mujer; las gestiones históricas se restauran sin que
+las nuevas reglas de género o cupos modifiquen sus datos.
+La migración `20261207_jc_fotos_inscritos.sql` conserva la foto adjunta a una
+preinscripción cuando se aprueba, y devuelve `foto_perfil_url` al reutilizar
+datos históricos. El formulario permite subir una foto al inscribir; CSV
+admite `foto_perfil_url` únicamente si apunta al bucket público de fotos de este
+proyecto.
+
+Todos usan usuario y contraseña. Campamentistas y alumnos comienzan con C.I.
+como usuario y contraseña; el personal usa usuario personalizado y contraseña
+inicial asignada. Todos deben cambiarla en su primer ingreso. Las cuentas
+globales con accesos seleccionados permiten habilitar a una persona en otra
+plataforma sin duplicar la identidad.
+
+Las tablas centrales y escolares usan RLS y las operaciones se exponen mediante
+RPC con controles de acceso. La contraseña continúa usando SHA-256 en cliente,
+sin derivación adaptativa ni autenticación nativa de Supabase; por ello esta
+implementación no reemplaza una migración futura a Supabase Auth. Valida el
+orden y el comportamiento en una base de pruebas antes del despliegue.

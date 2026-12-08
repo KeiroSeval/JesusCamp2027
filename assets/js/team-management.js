@@ -47,6 +47,8 @@ let cronogramaAdminGlobal = [];
 let puedeEditarCronograma = false;
 let configuracionCronogramaVisible = true;
 let puedeConfigurarCronograma = false;
+let modoSoloCronogramaAdmin = false;
+let modoSoloCronogramaPortal = false;
 let importacionCronogramaPendiente = [];
 let importacionRosterPendiente = [];
 
@@ -994,11 +996,14 @@ async function cargarCronogramaAdmin() {
         document.getElementById('navCronograma').style.display = 'block';
         cronogramaAdminGlobal = configuracion.items || [];
         configuracionCronogramaVisible = configuracion.visible_portal !== false;
+        modoSoloCronogramaAdmin = configuracion.solo_cronograma === true;
         document.getElementById('cronogramaVisiblePortal').checked = configuracionCronogramaVisible;
+        document.getElementById('modoSoloCronogramaPortal').checked = modoSoloCronogramaAdmin;
         if (!puedeEditarCronograma) document.getElementById('formCronograma').classList.add('hidden');
         document.getElementById('btnAgregarActividadCronograma').classList.toggle('hidden', !puedeEditarCronograma);
         document.getElementById('btnImportarCronograma').classList.toggle('hidden', !puedeEditarCronograma);
         document.getElementById('cronogramaVisiblePortal').disabled = !puedeConfigurarCronograma;
+        document.getElementById('modoSoloCronogramaPortal').disabled = !puedeConfigurarCronograma;
     } else {
         puedeEditarCronograma = false;
         puedeConfigurarCronograma = false;
@@ -1007,6 +1012,7 @@ async function cargarCronogramaAdmin() {
         document.getElementById('btnAgregarActividadCronograma').classList.add('hidden');
         document.getElementById('btnImportarCronograma').classList.add('hidden');
         document.getElementById('cronogramaVisiblePortal').disabled = true;
+        document.getElementById('modoSoloCronogramaPortal').disabled = true;
         const publico = await db.rpc('jc_cronograma_publico');
         if (publico.error) {
             console.error('Error cargando cronograma de solo lectura:', publico.error);
@@ -1175,6 +1181,20 @@ async function guardarVisibilidadCronograma() {
     }
 }
 
+async function guardarModoSoloCronogramaPortal() {
+    try {
+        await llamarAdminRPC('jc_admin_guardar_modo_solo_cronograma', {
+            p_solo_cronograma: document.getElementById('modoSoloCronogramaPortal').checked
+        });
+        modoSoloCronogramaAdmin = document.getElementById('modoSoloCronogramaPortal').checked;
+        mostrarEstadoGestion('estadoModoSoloCronogramaPortal', 'Configuración de Inicio actualizada.');
+    } catch (error) {
+        console.error('Error actualizando el modo de inicio del portal:', error);
+        document.getElementById('modoSoloCronogramaPortal').checked = modoSoloCronogramaAdmin;
+        mostrarEstadoGestion('estadoModoSoloCronogramaPortal', error.message, true);
+    }
+}
+
 function exportarCronogramaCsv() {
         const columnas = ['titulo', 'fecha', 'hora_inicio', 'hora_fin', 'ubicacion', 'descripcion', 'orden', 'visible_campamentistas'];
         descargarCsv('cronograma-jesus-camp-2027.csv', columnas, cronogramaAdminGlobal.map(item => ({
@@ -1314,11 +1334,26 @@ async function cargarCronogramaPublico() {
         lista.replaceChildren();
         return;
     }
-    const { data, error } = await db.rpc('jc_cronograma_publico');
-    if (error) {
-        console.error('Error cargando cronograma público:', error);
-        seccion.classList.add('hidden');
+    const [cronograma, modo] = await Promise.all([
+        db.rpc('jc_cronograma_publico'),
+        db.rpc('jc_modo_solo_cronograma_publico')
+    ]);
+    if (modo.error) {
+        console.error('Error cargando configuración del inicio:', modo.error);
+        modoSoloCronogramaPortal = false;
+    } else {
+        modoSoloCronogramaPortal = modo.data === true;
+    }
+    if (cronograma.error) {
+        console.error('Error cargando cronograma público:', cronograma.error);
         lista.replaceChildren();
+        if (modoSoloCronogramaPortal) {
+            lista.innerHTML = '<p class="rounded-xl bg-gray-50 p-4 text-xs text-gray-600">No se pudo cargar el cronograma. Actualiza la página o consulta con administración.</p>';
+            seccion.classList.remove('hidden');
+            aplicarModoSoloCronogramaPortal();
+        } else {
+            seccion.classList.add('hidden');
+        }
         return;
     }
     if (!usuarioActual) {
@@ -1326,8 +1361,13 @@ async function cargarCronogramaPublico() {
         lista.replaceChildren();
         return;
     }
-    const items = data || [];
-    seccion.classList.toggle('hidden', !items.length);
+    const items = cronograma.data || [];
+    seccion.classList.toggle('hidden', !items.length && !modoSoloCronogramaPortal);
+    if (!items.length && modoSoloCronogramaPortal) {
+        lista.innerHTML = '<p class="rounded-xl bg-gray-50 p-4 text-xs text-gray-600">El cronograma aún no está publicado.</p>';
+        aplicarModoSoloCronogramaPortal();
+        return;
+    }
     lista.innerHTML = items.map(item => `
         <details class="rounded-xl border bg-white">
             <summary class="cursor-pointer p-3">
@@ -1336,6 +1376,13 @@ async function cargarCronogramaPublico() {
             </summary>
             ${item.descripcion ? `<p class="px-3 pb-3 text-xs text-gray-600">${escaparHtml(item.descripcion)}</p>` : ''}
         </details>`).join('');
+    aplicarModoSoloCronogramaPortal();
+}
+
+function aplicarModoSoloCronogramaPortal() {
+    document.querySelectorAll('.portal-home-announcement').forEach(elemento => {
+        elemento.classList.toggle('hidden', modoSoloCronogramaPortal);
+    });
 }
 
 async function inicializarPortalCapitan(acceso, ci) {

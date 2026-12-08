@@ -87,6 +87,8 @@ function analizarCsv(texto) {
 
 let adminSesion = null;
 let adminHashSesion = null;
+let cuentaGlobalPendiente = null;
+let adminUsuarioGlobalId = null;
 let permisosAdmin = {};
 let listaAdminsGlobal = [];
 let listaRolesGlobal = [];
@@ -97,17 +99,26 @@ let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
 let plantillasCartasAdminGlobal = [];
 let cartasAdminGlobal = [];
+let sugerenciasAdminGlobal = [];
 let accionPendienteProtegida = null;
 let instanciaGrafico = null;
 let importacionInscritosPendiente = [];
 const CAMPOS_IMPORTABLES_INSCRITOS = [
     'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
-    'celula', 'equipo', 'talla_polera', 'tipo_inscripcion_id', 'precio_personalizado',
+    'foto_perfil_url', 'celula', 'equipo', 'talla_polera', 'tipo_inscripcion_id', 'precio_personalizado',
     'es_staff', 'actividad_favorita', 'habilidad_especial', 'sabe_nadar',
     'contacto_emergencia', 'alergias_medicina', 'tutor_nombre', 'tutor_telefono'
 ];
 
 function tienePermisoAdmin(permiso) {
+    if (permiso === 'sugerenciasReportar') {
+        return !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' ||
+            !!permisosAdmin.sugerenciasReportar || !!permisosAdmin.sugerencias;
+    }
+    if (permiso === 'sugerenciasGestionar') {
+        return !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' ||
+            !!permisosAdmin.sugerenciasGestionar || !!permisosAdmin.sugerencias;
+    }
     return !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || !!permisosAdmin[permiso];
 }
 
@@ -213,8 +224,17 @@ function prepararImportacionInscritos(archivo) {
             const actual = ciExistentes.get((ci || '').toLowerCase());
             if (!error) {
                 try {
-                    if (datos.genero && !['varon', 'mujer', 'otro'].includes(datos.genero.toLowerCase())) {
-                        throw new Error('genero debe ser varon, mujer u otro.');
+                    const generoImportado = datos.genero?.toLowerCase();
+                    const generoHistoricoSinCambios = actual &&
+                        generoImportado === String(actual.genero || '').toLowerCase();
+                    if (!generoImportado && !actual) {
+                        throw new Error('genero es obligatorio y debe ser varon o mujer.');
+                    }
+                    if (generoImportado && !['varon', 'mujer'].includes(generoImportado) && !generoHistoricoSinCambios) {
+                        throw new Error('genero debe ser varon o mujer para nuevas inscripciones.');
+                    }
+                    if (datos.foto_perfil_url && !urlFotoPerfilImportadaSegura(datos.foto_perfil_url)) {
+                        throw new Error('foto_perfil_url debe ser una URL pública de fotos de este proyecto.');
                     }
                     const fecha = datos.fecha_nacimiento
                         ? (/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha_nacimiento)
@@ -262,6 +282,8 @@ function prepararImportacionInscritos(archivo) {
 
 function valorInscritoCsv(fila, campo) {
     if (fila[campo] === undefined || fila[campo] === '') return null;
+    if (campo === 'genero') return fila[campo].toLowerCase();
+    if (campo === 'foto_perfil_url') return urlFotoPerfilImportadaSegura(fila[campo]);
     if (campo === 'fecha_nacimiento') {
         return /^\d{4}-\d{2}-\d{2}$/.test(fila[campo]) ? fila[campo] : convertirFechaNacimientoISO(fila[campo]);
     }
@@ -487,6 +509,102 @@ async function optimizarYComprimirImagen(archivo, maxDimension = 1600, calidad =
         };
         reader.onerror = () => resolve(archivo);
     });
+}
+
+function urlFotoPerfilImportadaSegura(valor) {
+    const urlSegura = urlArchivoSegura(valor);
+    if (!urlSegura) return '';
+    try {
+        return new URL(urlSegura).pathname.startsWith('/storage/v1/object/public/jc-profile-photos/')
+            ? urlSegura
+            : '';
+    } catch {
+        return '';
+    }
+}
+
+async function subirFotoInscripcion(archivo, rutaBase) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type) || archivo.size > 3 * 1024 * 1024) {
+        throw new Error('Usa una imagen JPG, PNG o WebP de hasta 3 MB.');
+    }
+    const archivoOptimizado = await optimizarYComprimirImagen(archivo);
+    const ruta = `${rutaBase}/${nombreArchivoAleatorio(archivoOptimizado)}`;
+    const { error } = await db.storage.from('jc-profile-photos').upload(ruta, archivoOptimizado, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: archivoOptimizado.type
+    });
+    if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+    const url = urlFotoPerfilImportadaSegura(
+        db.storage.from('jc-profile-photos').getPublicUrl(ruta).data?.publicUrl
+    );
+    if (!url) {
+        await eliminarFotoInscripcion(ruta, 'No se pudo limpiar una foto sin URL válida:');
+        throw new Error('Storage no devolvió una URL válida para la foto.');
+    }
+    return { ruta, url };
+}
+
+async function eliminarFotoInscripcion(ruta, descripcion) {
+    try {
+        const { error } = await db.storage.from('jc-profile-photos').remove([ruta]);
+        if (error) console.error(descripcion, error);
+    } catch (error) {
+        console.error(descripcion, error);
+    }
+}
+
+function previsualizarFotoNuevaInscripcion(input) {
+    const preview = document.getElementById('newFotoPerfilPreview');
+    const estado = document.getElementById('newFotoPerfilEstado');
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    const archivo = input.files?.[0];
+    if (!archivo) {
+        delete preview.dataset.objectUrl;
+        if (!document.getElementById('newFotoPerfilUrl').value) {
+            preview.removeAttribute('src');
+            preview.classList.add('hidden');
+            estado.textContent = 'Opcional. JPG, PNG o WebP; máximo 3 MB.';
+        }
+        return;
+    }
+    document.getElementById('newFotoPerfilUrl').value = '';
+    preview.dataset.objectUrl = URL.createObjectURL(archivo);
+    preview.src = preview.dataset.objectUrl;
+    preview.classList.remove('hidden');
+    estado.textContent = 'La foto se guardará junto con la inscripción.';
+}
+
+function mostrarFotoHistoricaNuevaInscripcion(valor) {
+    const url = urlFotoPerfilImportadaSegura(valor);
+    const input = document.getElementById('newFotoPerfil');
+    const preview = document.getElementById('newFotoPerfilPreview');
+    const estado = document.getElementById('newFotoPerfilEstado');
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    delete preview.dataset.objectUrl;
+    input.value = '';
+    document.getElementById('newFotoPerfilUrl').value = url;
+    if (!url) {
+        preview.removeAttribute('src');
+        preview.classList.add('hidden');
+        estado.textContent = 'Opcional. JPG, PNG o WebP; máximo 3 MB.';
+        return;
+    }
+    preview.src = url;
+    preview.classList.remove('hidden');
+    estado.textContent = 'Foto recuperada de la gestión anterior; puedes reemplazarla con otra imagen.';
+}
+
+function limpiarVistaPreviaFotoNuevaInscripcion() {
+    const input = document.getElementById('newFotoPerfil');
+    const preview = document.getElementById('newFotoPerfilPreview');
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    delete preview.dataset.objectUrl;
+    preview.removeAttribute('src');
+    preview.classList.add('hidden');
+    document.getElementById('newFotoPerfilUrl').value = '';
+    document.getElementById('newFotoPerfilEstado').textContent = 'Opcional. JPG, PNG o WebP; máximo 3 MB.';
+    if (input) input.value = '';
 }
 
 function toggleFormulario(idContainer) {
@@ -824,6 +942,9 @@ async function cargarPendientes() {
   </tr>`;
     });
 
+    if (typeof cargarPreinscripcionesCama === 'function') {
+        await cargarPreinscripcionesCama();
+    }
 }
 
 async function procesarEdicion(idSol, estado) {
@@ -874,7 +995,7 @@ async function procesarEdicion(idSol, estado) {
 }
 
 function cambiarPestana(tab) {
-    const pestanasPermitidas = ['solicitudes', 'cartas', 'inscritos', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'reglas', 'capitanes', 'participantes', 'cronograma'];
+    const pestanasPermitidas = ['solicitudes', 'cartas', 'inscritos', 'gestiones', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'sugerencias', 'reglas', 'capitanes', 'participantes', 'cronograma'];
     if (!pestanasPermitidas.includes(tab)) return;
 
     const sufijo = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -912,7 +1033,9 @@ function cambiarPestana(tab) {
         reportes: ['Reportes avanzados', 'Explora y organiza los datos del campamento.'],
         usuarios: ['Administradores', 'Gestiona las cuentas de acceso al panel.'],
         roles: ['Permisos y roles', 'Configura el acceso de cada rol administrativo.'],
+        gestiones: ['Gestiones del campamento', 'Cambia entre gestiones, conserva el historial y recupera campamentistas anteriores.'],
         auditoria: ['Auditoría y logs', 'Consulta las acciones registradas en el panel.'],
+        sugerencias: ['Buzón de errores y sugerencias', 'Revisa reportes y controla cuándo cada usuario puede enviar uno nuevo.'],
         reglas: ['Reglas y recomendaciones', 'Consulta y administra el documento oficial del campamento.'],
         capitanes: ['Administración de equipos', 'Organiza integrantes, logos, capitanes e información visible por equipo.'],
         participantes: ['Participantes por actividad', 'Revisa o modifica las listas de participación de cada equipo.'],
@@ -930,8 +1053,14 @@ function cambiarPestana(tab) {
     if (tab === 'cartas') {
         cargarCartasAdmin();
     }
+    if (tab === 'sugerencias') {
+        cargarSugerenciasAdmin();
+    }
     if (tab === 'competencias') {
         inicializarCompetencias();
+    }
+    if (tab === 'gestiones') {
+        inicializarGestionCampamento();
     }
 }
 
@@ -993,6 +1122,7 @@ function prepararCrearCategoria() {
     document.getElementById('catPrecio').value = '';
     document.getElementById('catEsManual').checked = false;
     document.getElementById('catEsVisible').checked = true;
+    document.getElementById('catIncluyeCama').checked = false;
     document.getElementById('formContenedorCategoria').classList.remove('hidden');
 }
 
@@ -1006,6 +1136,7 @@ function editarCategoria(id) {
     document.getElementById('catPrecio').value = cat.precio;
     document.getElementById('catEsManual').checked = !!cat.es_manual;
     document.getElementById('catEsVisible').checked = !!cat.es_visible;
+    document.getElementById('catIncluyeCama').checked = !!cat.incluye_cama;
     document.getElementById('formContenedorCategoria').classList.remove('hidden');
 }
 
@@ -1017,8 +1148,9 @@ async function guardarTipoInscripcion(e) {
     const precio = parseFloat(document.getElementById('catPrecio').value) || 0;
     const esManual = document.getElementById('catEsManual').checked;
     const esVisible = document.getElementById('catEsVisible').checked;
+    const incluyeCama = document.getElementById('catIncluyeCama').checked;
 
-    const payload = { nombre, precio, es_manual: esManual, es_visible: esVisible };
+    const payload = { nombre, precio, es_manual: esManual, es_visible: esVisible, incluye_cama: incluyeCama };
 
     let resultado;
     if (id) {
@@ -1050,7 +1182,8 @@ async function cargarTiposInscripcion() {
 
     tiposInscripcionGlobal.forEach(t => {
         let visibTag = t.es_visible ? '' : ' (Oculto en portal)';
-        let label = t.es_manual ? `${t.nombre} (Precio manual)${visibTag}` : `${t.nombre} (Bs ${t.precio})${visibTag}`;
+        let camaTag = t.incluye_cama ? ' (Incluye cama)' : '';
+        let label = t.es_manual ? `${t.nombre} (Precio manual)${camaTag}${visibTag}` : `${t.nombre} (Bs ${t.precio})${camaTag}${visibTag}`;
         selectNew.innerHTML += `<option value="${escaparHtml(t.id)}">${escaparHtml(label)}</option>`;
         selectEdit.innerHTML += `<option value="${escaparHtml(t.id)}">${escaparHtml(label)}</option>`;
     });
@@ -1068,6 +1201,7 @@ async function cargarTiposInscripcion() {
       <td class="p-2 font-bold text-indigo-900">${escaparHtml(t.nombre)}</td>
       <td class="p-2 font-semibold">Bs ${escaparHtml(t.precio)}</td>
       <td class="p-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.es_manual ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800'}">${t.es_manual ? 'Precio Personalizado' : 'Fijo'}</span></td>
+      <td class="p-2">${t.incluye_cama ? '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Incluye cama</span>' : '<span class="text-gray-400">Sin cama</span>'}</td>
       <td class="p-2">${badgeVisib}</td>
       <td class="p-2 text-center flex justify-center gap-1">
         <button onclick="editarCategoria(decodeURIComponent('${argumentoSeguroJs(t.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300">
@@ -1279,12 +1413,11 @@ async function guardarPerfilAdmin(e) {
     const payload = { nombre, usuario, telefono };
 
     if (nuevaPass) {
-        if (nuevaPass.length < 12) {
-            mensajeError.textContent = 'La contraseña debe tener al menos 12 caracteres.';
+        if (nuevaPass.length < 12 || nuevaPass.length > 128) {
+            mensajeError.textContent = 'La contraseña debe tener entre 12 y 128 caracteres.';
             mensajeError.classList.remove('hidden');
             return;
         }
-        payload.password_hash = await calcularSHA256(nuevaPass);
     }
 
     boton.disabled = true;
@@ -1302,9 +1435,19 @@ async function guardarPerfilAdmin(e) {
         if (error) throw error;
         if (!data) throw new Error('No se recibió confirmación del cambio.');
 
+        if (nuevaPass) {
+            const passwordHashNueva = await calcularSHA256(nuevaPass);
+            const { error: errorContrasena } = await db.rpc('im_cambiar_password', {
+                p_usuario_id: adminUsuarioGlobalId,
+                p_password_hash_actual: adminHashSesion,
+                p_password_hash_nueva: passwordHashNueva
+            });
+            if (errorContrasena) throw errorContrasena;
+            adminHashSesion = passwordHashNueva;
+        }
+
         const nombreAnterior = adminSesion.nombre;
         adminSesion = { ...adminSesion, ...data };
-        if (nuevaPass) adminHashSesion = payload.password_hash;
         document.getElementById('txtAdminInfo').innerText = data.nombre;
         await registrarLogAuditoria('Actualización de perfil', 'Mi Perfil', `Actualizó sus datos de acceso${nuevaPass ? ' y contraseña' : ''}.`);
         cerrarModalPerfilAdmin();
@@ -1359,6 +1502,9 @@ async function guardarRol(e) {
         capitanesConfig: document.getElementById('permCapitanesConfig').checked,
         campos: document.getElementById('permCampos').checked,
         auditoria: document.getElementById('permAuditoria').checked,
+        sugerenciasReportar: document.getElementById('permSugerenciasReportar').checked,
+        sugerenciasGestionar: document.getElementById('permSugerenciasGestionar').checked,
+        gestiones: document.getElementById('permGestiones').checked,
         cronogramaVer: document.getElementById('permCronogramaVer').checked,
         cronogramaEditar: document.getElementById('permCronogramaEditar').checked,
         cronogramaConfig: document.getElementById('permCronogramaConfig').checked,
@@ -1398,23 +1544,80 @@ async function iniciarSesionAdmin(e) {
     e.preventDefault();
     const user = document.getElementById('loginUser').value.trim();
     const pass = document.getElementById('loginPass').value;
-
     const hashHex = await calcularSHA256(pass);
+    const { data: cuenta, error: loginError } = await db.rpc('im_login', {
+        p_usuario: user,
+        p_password_hash: hashHex
+    });
+    if (loginError) {
+        console.error('Error validando el acceso administrativo:', loginError);
+        return alert('No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.');
+    }
+    if (!cuenta?.id) return alert('Credenciales incorrectas');
+    const accesoJC = cuenta.accesos?.find(acceso =>
+        acceso.proyecto_clave === 'jc2027' && ['admin', 'superadmin'].includes(acceso.rol_codigo)
+    );
+    if (!accesoJC) return alert('Esta cuenta no tiene acceso administrativo a JC2027.');
 
     const { data: admin, error } = await db.from('administradores')
         .select('id, nombre, usuario, telefono, rol_id, roles(*)')
-        .eq('usuario', user)
-        .eq('password_hash', hashHex)
+        .eq('im_usuario_id', cuenta.id)
         .maybeSingle();
-
     if (error) {
-        console.error('Error validando el acceso administrativo:', error);
-        return alert('No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.');
+        console.error('Error cargando el perfil administrativo:', error);
+        return alert('No se pudo cargar el perfil administrativo. Confirma que las migraciones de identidad estén instaladas.');
     }
-    if (!admin) return alert('Credenciales incorrectas');
+    if (!admin) return alert('No existe un perfil administrativo local asociado a esta cuenta.');
 
-    adminSesion = admin;
     adminHashSesion = hashHex;
+    if (cuenta.debe_cambiar_password) {
+        cuentaGlobalPendiente = { cuenta, admin };
+        document.getElementById('secLogin').classList.add('hidden');
+        document.getElementById('secPrimerIngreso').classList.remove('hidden');
+        document.getElementById('loginPass').value = '';
+        return;
+    }
+    await completarInicioSesionAdmin(admin, hashHex, cuenta.id);
+}
+
+async function guardarPasswordInicialAdmin(event) {
+    event.preventDefault();
+    const nueva = document.getElementById('primerLoginPassword').value;
+    if (nueva !== document.getElementById('primerLoginPasswordRepetir').value) {
+        document.getElementById('primerLoginMensaje').textContent = 'Las contraseñas no coinciden.';
+        return;
+    }
+    if (nueva.length < 12 || nueva.length > 128) {
+        document.getElementById('primerLoginMensaje').textContent = 'La contraseña debe tener entre 12 y 128 caracteres.';
+        return;
+    }
+    if (!cuentaGlobalPendiente) {
+        document.getElementById('primerLoginMensaje').textContent = 'La sesión expiró. Vuelve a ingresar.';
+        return;
+    }
+    const newHash = await calcularSHA256(nueva);
+    const { error } = await db.rpc('im_cambiar_password', {
+        p_usuario_id: cuentaGlobalPendiente.cuenta.id,
+        p_password_hash_actual: adminHashSesion,
+        p_password_hash_nueva: newHash
+    });
+    if (error) {
+        console.error('Error actualizando la contraseña inicial administrativa:', error);
+        document.getElementById('primerLoginMensaje').textContent = error.message || 'No se pudo cambiar la contraseña.';
+        return;
+    }
+    const admin = cuentaGlobalPendiente.admin;
+    const globalUserId = cuentaGlobalPendiente.cuenta.id;
+    cuentaGlobalPendiente = null;
+    document.getElementById('formPrimerLoginAdmin').reset();
+    document.getElementById('secPrimerIngreso').classList.add('hidden');
+    await completarInicioSesionAdmin(admin, newHash, globalUserId);
+}
+
+async function completarInicioSesionAdmin(admin, passwordHash, globalUserId) {
+    adminSesion = admin;
+    adminHashSesion = passwordHash;
+    adminUsuarioGlobalId = globalUserId;
     permisosAdmin = admin.roles?.permisos || {};
     db.from('administradores')
         .select('foto_perfil_url')
@@ -1501,7 +1704,13 @@ function aplicarPermisosVisuales() {
     document.getElementById('navReportes').style.display = (esSuper || permisosAdmin.reportesVer) ? 'block' : 'none';
     document.getElementById('navUsuarios').style.display = (esSuper || permisosAdmin.usuarios) ? 'block' : 'none';
     document.getElementById('navRoles').style.display = (esSuper || permisosAdmin.roles) ? 'block' : 'none';
+    document.getElementById('navGestiones').style.display = (esSuper || permisosAdmin.gestiones) ? 'block' : 'none';
     document.getElementById('navAuditoria').style.display = (esSuper || permisosAdmin.auditoria) ? 'block' : 'none';
+    const puedeReportarSugerencias = tienePermisoAdmin('sugerenciasReportar');
+    const puedeGestionarSugerencias = tienePermisoAdmin('sugerenciasGestionar');
+    document.getElementById('navSugerencias').style.display = (puedeReportarSugerencias || puedeGestionarSugerencias) ? 'block' : 'none';
+    document.getElementById('panelReportarSugerenciaAdmin').classList.toggle('hidden', !puedeReportarSugerencias);
+    document.getElementById('panelCentralSugerenciasAdmin').classList.toggle('hidden', !puedeGestionarSugerencias);
     document.getElementById('navReglas').style.display = (esSuper || permisosAdmin.reglas) ? 'block' : 'none';
     document.getElementById('navCartas').style.display = (esSuper || permisosAdmin.solicitudes) ? 'block' : 'none';
     document.getElementById('navCapitanes').style.display = (esSuper || permisosAdmin.capitanes || permisosAdmin.capitanesConfig) ? 'block' : 'none';
@@ -1547,6 +1756,28 @@ async function cargarTodoElDashboard() {
         listaPagosSaldoGlobal = [];
     }
 
+    let ingresosEnEsperaCama = 0;
+    const textoIngresosEnEspera = document.getElementById('stIngresosEnEspera');
+    if (puedeVerMontosPagados) {
+        const { data: datosEspera, error: errorEspera } = await db.rpc('jc_camas_ingresos_en_espera', {
+            p_admin_id: String(adminSesion?.id || ''),
+            p_password_hash: adminHashSesion
+        });
+        if (errorEspera) {
+            console.error('Error consultando ingresos aprobados en lista de espera:', errorEspera);
+            textoIngresosEnEspera.textContent = 'No se pudieron consultar ingresos en espera; revisa la migración de cupos de camas.';
+            textoIngresosEnEspera.classList.add('text-red-600');
+        } else {
+            ingresosEnEsperaCama = Number(datosEspera?.monto) || 0;
+            const cantidadEspera = Number(datosEspera?.cantidad) || 0;
+            textoIngresosEnEspera.textContent =
+                `Incluye Bs ${ingresosEnEsperaCama} de ${cantidadEspera} pago(s) aprobado(s) en espera de cama.`;
+            textoIngresosEnEspera.classList.remove('text-red-600');
+        }
+    } else {
+        textoIngresosEnEspera.textContent = '';
+    }
+
     const puedeVerEgresos = esSuper || permisosAdmin.egresosVer;
     let egresosParaTotales = [];
     let egresos = [];
@@ -1573,6 +1804,7 @@ async function cargarTodoElDashboard() {
 
     let ing = 0, eg = 0;
     pagosParaTotales.forEach(p => ing += Number(p.monto));
+    ing += ingresosEnEsperaCama;
     egresosParaTotales.forEach(e => eg += Number(e.monto));
 
     document.getElementById('stIngresos').innerText = `Bs ${ing}`;
@@ -2215,7 +2447,14 @@ async function abrirModalEditarCampamentista(id) {
     mostrarEstadoGestion('estadoFotoInscritoAdmin', 'JPG, PNG o WebP; máximo 3 MB.');
     document.getElementById('editInsCi').value = i.ci;
     document.getElementById('editInsNombre').value = i.nombre_completo;
-    document.getElementById('editInsGenero').value = i.genero || '';
+    const selectGenero = document.getElementById('editInsGenero');
+    selectGenero.querySelector('option[data-genero-historico]')?.remove();
+    if (i.genero && !['varon', 'mujer'].includes(i.genero)) {
+        const opcionHistorica = new Option(`Valor histórico: ${i.genero}`, i.genero);
+        opcionHistorica.dataset.generoHistorico = 'true';
+        selectGenero.add(opcionHistorica);
+    }
+    selectGenero.value = i.genero || '';
     document.getElementById('editInsFechaNac').value = i.fecha_nacimiento ? formatearFechaLatina(i.fecha_nacimiento) : '';
     if (i.fecha_nacimiento) {
         calcularEdadDesdeFecha('editInsFechaNac', 'editInsEdadVal', 'editSecTutor');
@@ -2227,7 +2466,11 @@ async function abrirModalEditarCampamentista(id) {
     asignarCelula('editInsCelula', 'editInsCelulaOtra', i.celula);
     document.getElementById('editInsEquipo').value = i.equipo || 'Sin Asignar';
     document.getElementById('editInsTalla').value = i.talla_polera || '';
-    document.getElementById('editInsTipoInscripcion').value = i.tipo_inscripcion_id || '';
+    const selectTipoInscripcion = document.getElementById('editInsTipoInscripcion');
+    selectTipoInscripcion.value = i.tipo_inscripcion_id || '';
+    selectTipoInscripcion.dataset.tipoOriginal = String(i.tipo_inscripcion_id || '');
+    document.getElementById('editInsGenero').dataset.generoOriginal = i.genero || '';
+    document.getElementById('editInsCamasEstado').textContent = '';
     document.getElementById('editInsPrecioManual').value = i.precio_personalizado || '';
     document.getElementById('editInsEsStaff').checked = !!i.es_staff;
     document.getElementById('editInsActividad').value = i.actividad_favorita || '';
@@ -2334,7 +2577,7 @@ async function ejecutarAcciónProtegida() {
             celula: obtenerCelula('editInsCelula', 'editInsCelulaOtra') || null,
             equipo: document.getElementById('editInsEquipo').value,
             talla_polera: document.getElementById('editInsTalla').value,
-            tipo_inscripcion_id: document.getElementById('editInsTipoInscripcion').value,
+            tipo_inscripcion_id: document.getElementById('editInsTipoInscripcion').value || null,
             precio_personalizado: document.getElementById('editInsPrecioManual').value || null,
             es_staff: document.getElementById('editInsEsStaff').checked,
             actividad_favorita: document.getElementById('editInsActividad').value,
@@ -2418,50 +2661,176 @@ async function crearNuevoCampamentista(e) {
         ? calcularEdad(fechaNacVal) < 18
         : document.getElementById('newEsMenor').checked;
 
-    const registrarPagoInicial = document.getElementById('newPagoInicial').checked;
-    const montoPagoInicial = Number(document.getElementById('newPagoInicialMonto').value);
-    const archivoPagoInicial = document.getElementById('newPagoInicialComprobante').files[0];
-    if (registrarPagoInicial && (!Number.isFinite(montoPagoInicial) || montoPagoInicial <= 0)) {
-        return alert('Ingresa un monto de pago inicial mayor a cero.');
+    const genero = document.getElementById('newGenero').value;
+    const categoriaId = document.getElementById('newTipoInscripcion').value;
+    const categoria = tiposInscripcionGlobal.find(tipo => String(tipo.id) === String(categoriaId));
+    const incluyeCama = !!categoria?.incluye_cama;
+    if (!genero || !['varon', 'mujer'].includes(genero)) {
+        return alert('Selecciona varón o mujer para registrar la inscripción.');
     }
-    if (registrarPagoInicial && !archivoPagoInicial) {
-        return alert('Adjunta el comprobante del pago inicial.');
-    }
-    if (registrarPagoInicial && !validarArchivo(archivoPagoInicial)) return;
 
     const boton = document.getElementById('btnGuardarInscripcionAdmin');
     formulario.dataset.guardando = 'true';
     boton.disabled = true;
+    const liberarFormulario = () => {
+        formulario.dataset.guardando = 'false';
+        boton.disabled = false;
+    };
+
+    let estadoCamas = null;
+    if (incluyeCama) {
+        try {
+            estadoCamas = await obtenerEstadoCamasAdmin();
+        } catch (error) {
+            console.error('Error consultando cupos de camas antes de inscribir:', error);
+            liberarFormulario();
+            return alert(`No se pudo validar el cupo de camas: ${error.message}`);
+        }
+        const cupo = genero === 'varon' ? estadoCamas.camas_varones : estadoCamas.camas_mujeres;
+        const ocupadas = genero === 'varon' ? estadoCamas.ocupadas_varones : estadoCamas.ocupadas_mujeres;
+        if (estadoCamas.configurada && ocupadas >= cupo) {
+            liberarFormulario();
+            return alert(`No se puede elegir esta modalidad: las camas para ${genero === 'varon' ? 'varones' : 'mujeres'} están completas.`);
+        }
+    }
+
+    const requierePagoCompletoCama = incluyeCama && !!estadoCamas?.pago_completo_obligatorio;
+    const registrarPagoInicial = document.getElementById('newPagoInicial').checked;
+    const montoPagoInicial = Number(document.getElementById('newPagoInicialMonto').value);
+    const archivoPagoInicial = document.getElementById('newPagoInicialComprobante').files[0];
+    const archivoFotoPerfil = document.getElementById('newFotoPerfil').files[0];
+    const precioCategoria = categoria?.es_manual
+        ? Number(document.getElementById('newPrecioManual').value)
+        : Number(categoria?.precio);
+    if (archivoFotoPerfil &&
+        (!['image/jpeg', 'image/png', 'image/webp'].includes(archivoFotoPerfil.type) || archivoFotoPerfil.size > 3 * 1024 * 1024)) {
+        liberarFormulario();
+        return alert('Usa una foto JPG, PNG o WebP de hasta 3 MB.');
+    }
+    if (requierePagoCompletoCama && (!Number.isFinite(precioCategoria) || precioCategoria <= 0)) {
+        liberarFormulario();
+        return alert('La categoría con cama debe tener un precio mayor a cero mientras se exige el pago completo.');
+    }
+    if (requierePagoCompletoCama && !registrarPagoInicial) {
+        liberarFormulario();
+        return alert('Esta gestión exige registrar y aprobar el pago completo antes de confirmar una inscripción con cama.');
+    }
+    if (registrarPagoInicial && (!Number.isFinite(montoPagoInicial) || montoPagoInicial <= 0)) {
+        liberarFormulario();
+        return alert('Ingresa un monto de pago inicial mayor a cero.');
+    }
+    if (requierePagoCompletoCama && montoPagoInicial < precioCategoria) {
+        liberarFormulario();
+        return alert(`El pago debe cubrir el precio completo de Bs ${precioCategoria}.`);
+    }
+    if (registrarPagoInicial && !archivoPagoInicial) {
+        liberarFormulario();
+        return alert('Adjunta el comprobante del pago inicial.');
+    }
+    if (registrarPagoInicial && !validarArchivo(archivoPagoInicial)) {
+        liberarFormulario();
+        return;
+    }
+
+    const datosInscripcion = {
+        ci: document.getElementById('newCi').value.trim(),
+        nombre_completo: nom,
+        foto_perfil_url: archivoFotoPerfil
+            ? null
+            : urlFotoPerfilImportadaSegura(document.getElementById('newFotoPerfilUrl').value) || null,
+        genero,
+        fecha_nacimiento: fechaNacVal,
+        es_menor: esMenorVal,
+        telefono: document.getElementById('newTel').value.trim(),
+        celula: celula || null,
+        equipo: document.getElementById('newEquipo').value,
+        talla_polera: document.getElementById('newTalla').value,
+        tipo_inscripcion_id: categoriaId || null,
+        precio_personalizado: document.getElementById('newPrecioManual').value || null,
+        es_staff: document.getElementById('newEsStaff').checked,
+        actividad_favorita: document.getElementById('newActividad').value,
+        habilidad_especial: document.getElementById('newHabilidad').value.trim(),
+        sabe_nadar: document.getElementById('newSabeNadar').value === 'true',
+        tutor_nombre: document.getElementById('newTutorNombre').value.trim(),
+        tutor_telefono: document.getElementById('newTutorTel').value.trim(),
+        contacto_emergencia: document.getElementById('newEmergencia').value.trim(),
+        alergias_medicina: document.getElementById('newAlergias').value.trim(),
+        estado_carta: 'Pendiente'
+    };
+
     let inscritoGuardado = false;
+    let preinscripcionGuardada = false;
     try {
-        const { data: nuevoInscrito, error: errorInscrito } = await db.from('inscritos').insert([{
-            ci: document.getElementById('newCi').value.trim(),
-            nombre_completo: nom,
-            genero: document.getElementById('newGenero').value || null,
-            fecha_nacimiento: fechaNacVal,
-            es_menor: esMenorVal,
-            telefono: document.getElementById('newTel').value.trim(),
-            celula: celula || null,
-            equipo: document.getElementById('newEquipo').value,
-            talla_polera: document.getElementById('newTalla').value,
-            tipo_inscripcion_id: document.getElementById('newTipoInscripcion').value || null,
-            precio_personalizado: document.getElementById('newPrecioManual').value || null,
-            es_staff: document.getElementById('newEsStaff').checked,
-            actividad_favorita: document.getElementById('newActividad').value,
-            habilidad_especial: document.getElementById('newHabilidad').value.trim(),
-            sabe_nadar: document.getElementById('newSabeNadar').value === 'true',
-            tutor_nombre: document.getElementById('newTutorNombre').value.trim(),
-            tutor_telefono: document.getElementById('newTutorTel').value.trim(),
-            contacto_emergencia: document.getElementById('newEmergencia').value.trim(),
-            alergias_medicina: document.getElementById('newAlergias').value.trim(),
-            estado_carta: 'Pendiente'
-        }]).select('id').single();
+        if (requierePagoCompletoCama) {
+            let fotoPendiente = null;
+            let resultadoPreinscripcion;
+            try {
+                if (archivoFotoPerfil) {
+                    fotoPendiente = await subirFotoInscripcion(archivoFotoPerfil, `preinscripciones/${crypto.randomUUID()}`);
+                    datosInscripcion.foto_perfil_url = fotoPendiente.url;
+                }
+                resultadoPreinscripcion = await crearPreinscripcionCama(
+                    datosInscripcion,
+                    montoPagoInicial,
+                    archivoPagoInicial,
+                    document.getElementById('newPagoInicialObs').value.trim()
+                );
+                fotoPendiente = null;
+            } catch (error) {
+                if (fotoPendiente) await eliminarFotoInscripcion(fotoPendiente.ruta, 'No se pudo limpiar la foto de una preinscripción fallida:');
+                throw error;
+            }
+            preinscripcionGuardada = true;
+            let errorAuditoriaPreinscripcion = null;
+            try {
+                await registrarLogAuditoria('Preinscripción de cama', 'Inscritos', `Registró pago completo pendiente de revisión para: ${nom}.`);
+            } catch (errorAuditoria) {
+                console.error('Error registrando auditoría de preinscripción:', errorAuditoria);
+                errorAuditoriaPreinscripcion = errorAuditoria.message;
+            }
+            formulario.reset();
+            limpiarVistaPreviaFotoNuevaInscripcion();
+            restablecerPagoCamaFormulario();
+            togglePagoInicialInscripcion(document.getElementById('newPagoInicial'));
+            actualizarCampoOtraCelula(document.getElementById('newCelula'), 'newCelulaOtra');
+            toggleFormulario('formContenedorCampamentista');
+            await cargarTodoElDashboard();
+            const mensajePreinscripcion = resultadoPreinscripcion.estado === 'pendiente'
+                ? 'Preinscripción guardada. La inscripción y la cama no se confirmarán hasta aprobar el pago completo.'
+                : 'Preinscripción guardada.';
+            alert(errorAuditoriaPreinscripcion
+                ? `${mensajePreinscripcion}\n\nNo se pudo registrar la auditoría. No vuelvas a ingresarla.`
+                : mensajePreinscripcion);
+            return;
+        }
+
+        const { data: nuevoInscrito, error: errorInscrito } = await db.from('inscritos')
+            .insert([datosInscripcion]).select('id').single();
 
         if (errorInscrito) {
             console.error('Error creando inscripción:', errorInscrito);
             return alert(`No se pudo guardar la inscripción: ${errorInscrito.message}`);
         }
         inscritoGuardado = true;
+
+        let errorFotoPerfil = null;
+        if (archivoFotoPerfil) {
+            let fotoSubida = null;
+            try {
+                fotoSubida = await subirFotoInscripcion(archivoFotoPerfil, `inscritos/${nuevoInscrito.id}`);
+                const { data: inscritoActualizado, error: errorFoto } = await db.from('inscritos')
+                    .update({ foto_perfil_url: fotoSubida.url })
+                    .eq('id', nuevoInscrito.id)
+                    .select('id')
+                    .maybeSingle();
+                if (errorFoto) throw new Error(errorFoto.message);
+                if (!inscritoActualizado) throw new Error('No se encontró la inscripción para guardar la foto.');
+            } catch (error) {
+                console.error('Error guardando la foto inicial del campamentista:', error);
+                errorFotoPerfil = error.message;
+                if (fotoSubida) await eliminarFotoInscripcion(fotoSubida.ruta, 'No se pudo limpiar la foto no asociada:');
+            }
+        }
 
         let errorPagoInicial = null;
         if (registrarPagoInicial) {
@@ -2502,13 +2871,18 @@ async function crearNuevoCampamentista(e) {
             errorAuditoria = error.message;
         }
         formulario.reset();
+        limpiarVistaPreviaFotoNuevaInscripcion();
         togglePagoInicialInscripcion(document.getElementById('newPagoInicial'));
         actualizarCampoOtraCelula(document.getElementById('newCelula'), 'newCelulaOtra');
         toggleFormulario('formContenedorCampamentista');
         cargarTodoElDashboard();
 
-        if (errorPagoInicial || errorAuditoria) {
-            const detalles = [errorPagoInicial, errorAuditoria && `No se pudo registrar la auditoría: ${errorAuditoria}`]
+        if (errorFotoPerfil || errorPagoInicial || errorAuditoria) {
+            const detalles = [
+                errorFotoPerfil && `No se pudo guardar la foto: ${errorFotoPerfil}. Puedes subirla luego al editar el registro.`,
+                errorPagoInicial,
+                errorAuditoria && `No se pudo registrar la auditoría: ${errorAuditoria}`
+            ]
                 .filter(Boolean).join('\n');
             alert(`La inscripción de ${nom} sí se guardó. No vuelvas a inscribir a la persona.\n\n${detalles}${errorPagoInicial ? '\nRegistra el pago desde el módulo de Ingresos.' : ''}`);
         } else {
@@ -2518,7 +2892,9 @@ async function crearNuevoCampamentista(e) {
         }
     } catch (error) {
         console.error('Error procesando inscripción:', error);
-        alert(inscritoGuardado
+        alert(preinscripcionGuardada
+            ? `La preinscripción de ${nom} sí se guardó. No vuelvas a ingresarla. Actualiza el panel y revisa la lista de espera. Detalle: ${error.message}`
+            : inscritoGuardado
             ? `La inscripción de ${nom} sí se guardó. No vuelvas a inscribir a la persona. Actualiza el panel y revisa sus datos. Detalle: ${error.message}`
             : `No se pudo guardar la inscripción: ${error.message}`);
     } finally {
@@ -2623,6 +2999,9 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('permCapitanesConfig').checked = !!permisos.capitanesConfig;
     document.getElementById('permCampos').checked = !!permisos.campos;
     document.getElementById('permAuditoria').checked = !!permisos.auditoria;
+    document.getElementById('permSugerenciasReportar').checked = !!permisos.sugerenciasReportar || !!permisos.sugerencias;
+    document.getElementById('permSugerenciasGestionar').checked = !!permisos.sugerenciasGestionar || !!permisos.sugerencias;
+    document.getElementById('permGestiones').checked = !!permisos.gestiones;
     document.getElementById('permCronogramaVer').checked = !!permisos.cronogramaVer;
     document.getElementById('permCronogramaEditar').checked = !!permisos.cronogramaEditar;
     document.getElementById('permCronogramaConfig').checked = !!permisos.cronogramaConfig;
@@ -2850,6 +3229,275 @@ async function procesarCartaAdmin(id, nuevoEstado, nombre, boton) {
     await Promise.all([cargarCartasAdmin(), cargarTodoElDashboard()]);
 }
 
+async function cargarSugerenciasAdmin() {
+    const parametros = {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion
+    };
+    if (tienePermisoAdmin('sugerenciasReportar')) {
+        const { data, error } = await db.rpc('jc_admin_sugerencias_propias', parametros);
+        if (error) {
+            console.error('Error cargando reportes propios:', error);
+            document.getElementById('resumenSugerenciasPropiasAdmin').textContent =
+                'No se pudieron cargar tus reportes. Intenta actualizar el módulo.';
+        } else {
+            renderizarSugerenciasPropiasAdmin(data);
+        }
+    }
+
+    if (tienePermisoAdmin('sugerenciasGestionar')) {
+        const estado = document.getElementById('estadoSugerenciasAdmin');
+        estado.textContent = 'Cargando buzón central...';
+        const [listaResult, configResult] = await Promise.all([
+            db.rpc('jc_admin_listar_sugerencias', parametros),
+            db.rpc('jc_admin_config_sugerencias', parametros)
+        ]);
+        if (listaResult.error || configResult.error) {
+            const error = listaResult.error || configResult.error;
+            console.error('Error cargando buzón central:', error);
+            estado.textContent = `No se pudo cargar el buzón central: ${error.message}`;
+            return;
+        }
+        sugerenciasAdminGlobal = Array.isArray(listaResult.data) ? listaResult.data : [];
+        document.getElementById('maxPendientesSugerenciasAdmin').value =
+            String(configResult.data?.max_pendientes || 3);
+        renderizarSugerenciasAdmin();
+    }
+}
+
+function renderizarSugerenciasPropiasAdmin(datos) {
+    const reportes = Array.isArray(datos?.reportes) ? datos.reportes : [];
+    const maximo = Math.max(1, Number(datos?.max_pendientes) || 3);
+    const resumen = document.getElementById('resumenSugerenciasPropiasAdmin');
+    const lista = document.getElementById('listaSugerenciasPropiasAdmin');
+    const formulario = document.getElementById('formSugerenciaAdmin');
+    resumen.textContent = `Tienes ${reportes.length} de ${maximo} observación(es) pendiente(s) propias.`;
+    formulario.classList.add('hidden');
+    document.getElementById('btnAbrirFormularioSugerenciaAdmin').classList.toggle('hidden', reportes.length >= maximo);
+    lista.innerHTML = reportes.map(reporte => `
+        <details class="rounded-xl border ${reporte.estado === 'en_revision' ? 'border-blue-200 bg-blue-50' : 'border-amber-200 bg-amber-50'} p-3">
+            <summary class="cursor-pointer">
+                <span class="text-[10px] font-bold uppercase text-gray-600">${escaparHtml(reporte.estado === 'en_revision' ? 'En revisión' : 'Pendiente')} · ${escaparHtml(reporte.categoria)}</span>
+                <span class="mt-1 block text-xs font-bold text-gray-900">${escaparHtml(reporte.titulo)}</span>
+                <span class="mt-1 block text-[10px] font-semibold text-indigo-700">Ver observación y adjuntos</span>
+            </summary>
+            <div class="mt-2 border-t border-gray-200 pt-2">
+                <p class="whitespace-pre-wrap text-xs text-gray-700">${escaparHtml(reporte.descripcion)}</p>
+                ${renderizarImagenesSugerenciaAdmin(reporte.adjuntos)}
+                ${reporte.respuesta ? `<p class="mt-2 text-xs text-gray-700"><strong>Respuesta:</strong> ${escaparHtml(reporte.respuesta)}</p>` : ''}
+            </div>
+        </details>`).join('');
+}
+
+function toggleFormularioSugerenciaAdmin() {
+    document.getElementById('formSugerenciaAdmin').classList.toggle('hidden');
+}
+
+async function enviarSugerenciaAdmin(event) {
+    event.preventDefault();
+    if (!tienePermisoAdmin('sugerenciasReportar')) return alert('No tienes permiso para reportar observaciones.');
+    const boton = document.getElementById('btnEnviarSugerenciaAdmin');
+    const estado = document.getElementById('estadoEnvioSugerenciaAdmin');
+    const archivos = Array.from(document.getElementById('adminSugerenciaImagenes').files || []);
+    const errorArchivos = validarImagenesSugerenciaAdmin(archivos);
+    if (errorArchivos) {
+        estado.className = 'text-xs text-red-700 md:col-span-2';
+        estado.textContent = errorArchivos;
+        return;
+    }
+    boton.disabled = true;
+    let resultado;
+    try {
+        resultado = await db.rpc('jc_admin_crear_sugerencia', {
+            p_admin_id: String(adminSesion?.id || ''),
+            p_password_hash: adminHashSesion,
+            p_categoria: document.getElementById('adminSugerenciaCategoria').value,
+            p_titulo: document.getElementById('adminSugerenciaTitulo').value.trim(),
+            p_descripcion: document.getElementById('adminSugerenciaDescripcion').value.trim()
+        });
+    } catch (error) {
+        console.error('Error enviando reporte administrativo:', error);
+        estado.className = 'text-xs text-red-700 md:col-span-2';
+        estado.textContent = `No se pudo enviar el reporte: ${error.message}`;
+        boton.disabled = false;
+        return;
+    }
+    if (resultado.error || !resultado.data) {
+        const error = resultado.error;
+        console.error('Error enviando reporte administrativo:', error);
+        estado.className = 'text-xs text-red-700 md:col-span-2';
+        estado.textContent = error?.message || 'No se recibió confirmación del reporte.';
+        boton.disabled = false;
+        return;
+    }
+
+    let mensajeAdjuntos = '';
+    if (archivos.length) {
+        const subida = await subirImagenesSugerenciaAdmin(resultado.data, archivos);
+        if (subida.rutas.length) {
+            try {
+                const adjuntos = await db.rpc('jc_admin_adjuntar_sugerencia', {
+                    p_admin_id: String(adminSesion?.id || ''),
+                    p_password_hash: adminHashSesion,
+                    p_sugerencia_id: resultado.data,
+                    p_rutas: subida.rutas
+                });
+                if (adjuntos.error) {
+                    console.error('No se pudieron asociar las imágenes al reporte administrativo:', adjuntos.error);
+                    mensajeAdjuntos = ` El reporte quedó guardado, pero no se asociaron las imágenes: ${adjuntos.error.message}`;
+                }
+            } catch (error) {
+                console.error('No se pudieron asociar las imágenes al reporte administrativo:', error);
+                mensajeAdjuntos = ` El reporte quedó guardado, pero no se asociaron las imágenes: ${error.message}`;
+            }
+        }
+        if (subida.error) mensajeAdjuntos += ` ${subida.error}`;
+    }
+    document.getElementById('formSugerenciaAdmin').reset();
+    estado.className = 'text-xs text-green-700 md:col-span-2';
+    estado.textContent = `Observación enviada al buzón central.${mensajeAdjuntos}`;
+    boton.disabled = false;
+    await cargarSugerenciasAdmin();
+}
+
+function validarImagenesSugerenciaAdmin(archivos) {
+    if (archivos.length > 3) return 'Puedes adjuntar hasta 3 imágenes por reporte.';
+    const permitidos = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (archivos.some(archivo => !permitidos.has(archivo.type))) return 'Adjunta imágenes JPG, PNG o WebP.';
+    if (archivos.some(archivo => archivo.size > 3 * 1024 * 1024)) return 'Cada imagen debe pesar 3 MB o menos.';
+    return '';
+}
+
+async function subirImagenesSugerenciaAdmin(reporteId, archivos) {
+    const extensiones = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const rutas = [];
+    for (const archivo of archivos) {
+        const ruta = `${reporteId}/${crypto.randomUUID()}.${extensiones[archivo.type]}`;
+        try {
+            const { error } = await db.storage.from('jc-sugerencias-adjuntos')
+                .upload(ruta, archivo, { contentType: archivo.type, upsert: false });
+            if (error) {
+                console.error('Error subiendo imagen del reporte administrativo:', error);
+                return { rutas, error: `No se pudieron subir todas las imágenes: ${error.message}` };
+            }
+            rutas.push(ruta);
+        } catch (error) {
+            console.error('Error subiendo imagen del reporte administrativo:', error);
+            return { rutas, error: `No se pudieron subir todas las imágenes: ${error.message}` };
+        }
+    }
+    return { rutas, error: '' };
+}
+
+function renderizarImagenesSugerenciaAdmin(rutas) {
+    const imagenes = Array.isArray(rutas) ? rutas : [];
+    if (!imagenes.length) return '';
+    return `<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">${imagenes.map((ruta, indice) => {
+        const { data } = db.storage.from('jc-sugerencias-adjuntos').getPublicUrl(ruta);
+        const url = urlArchivoSegura(data?.publicUrl);
+        return url
+            ? `<a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir imagen adjunta ${indice + 1}"><img src="${escaparHtml(url)}" alt="Imagen adjunta ${indice + 1}" loading="lazy" class="h-28 w-full rounded-lg border border-gray-200 object-cover"></a>`
+            : '';
+    }).join('')}</div>`;
+}
+
+async function guardarMaxPendientesSugerencias() {
+    if (!tienePermisoAdmin('sugerenciasGestionar')) return alert('No tienes permiso para parametrizar el buzón.');
+    const maximo = Number(document.getElementById('maxPendientesSugerenciasAdmin').value);
+    if (!Number.isInteger(maximo) || maximo < 1 || maximo > 50) {
+        return alert('El máximo debe ser un número entero entre 1 y 50.');
+    }
+    const { data, error } = await db.rpc('jc_admin_config_sugerencias', {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion,
+        p_max_pendientes: maximo
+    });
+    if (error) {
+        console.error('Error configurando el límite de reportes:', error);
+        return alert(error.message || 'No se pudo guardar el límite.');
+    }
+    document.getElementById('maxPendientesSugerenciasAdmin').value = String(data?.max_pendientes || maximo);
+    await registrarLogAuditoria('Configuración', 'Buzón', `Actualizó máximo de pendientes por usuario a ${maximo}.`);
+    alert(`Límite actualizado: máximo ${maximo} reportes pendientes por usuario.`);
+}
+
+function renderizarSugerenciasAdmin() {
+    const estadoFiltro = document.getElementById('filtroSugerenciasEstado')?.value || '';
+    const texto = (document.getElementById('filtroSugerenciasTexto')?.value || '').trim().toLowerCase();
+    const contenedor = document.getElementById('listaSugerenciasAdmin');
+    const estado = document.getElementById('estadoSugerenciasAdmin');
+    const filtradas = sugerenciasAdminGlobal.filter(item => {
+        if (estadoFiltro && item.estado !== estadoFiltro) return false;
+        if (!texto) return true;
+        return [item.ci, item.nombre, item.titulo, item.descripcion, item.categoria]
+            .some(valor => String(valor || '').toLowerCase().includes(texto));
+    });
+
+    estado.textContent = `${filtradas.length} reporte(s) mostrado(s)`;
+    if (!filtradas.length) {
+        contenedor.innerHTML = '<p class="rounded-xl border border-gray-200 bg-gray-50 p-5 text-center text-xs text-gray-500">No hay reportes con estos filtros.</p>';
+        return;
+    }
+
+    contenedor.innerHTML = filtradas.map(item => {
+        const colores = {
+            pendiente: 'border-amber-200 bg-amber-50',
+            en_revision: 'border-blue-200 bg-blue-50',
+            resuelto: 'border-green-200 bg-green-50',
+            rechazado: 'border-gray-200 bg-gray-50'
+        };
+        const activo = item.estado === 'pendiente' || item.estado === 'en_revision';
+        const reportante = item.reportante_tipo === 'administrador'
+            ? `Administrador: ${escaparHtml(item.nombre || '-')} · ${escaparHtml(item.rol || 'sin rol')}`
+            : `Campamentista: ${escaparHtml(item.nombre || '-')} · C.I. ${escaparHtml(item.ci || '-')}`;
+        return `<article class="rounded-xl border p-4 ${colores[item.estado] || 'border-gray-200 bg-white'}">
+            <details>
+                <summary class="cursor-pointer">
+                    <span class="rounded-full border bg-white px-2 py-1 text-[10px] font-bold uppercase">${escaparHtml(item.estado)}</span>
+                    <span class="ml-2 text-[10px] font-bold text-gray-500">${escaparHtml(item.categoria)}</span>
+                    <h4 class="mt-2 text-sm font-bold text-gray-900">${escaparHtml(item.titulo)}</h4>
+                    <span class="mt-1 block text-[10px] font-semibold text-indigo-700">Desplegar reporte y adjuntos</span>
+                </summary>
+                <div class="mt-3 border-t border-gray-200 pt-3">
+                    <p class="whitespace-pre-wrap text-xs text-gray-700">${escaparHtml(item.descripcion)}</p>
+                    ${renderizarImagenesSugerenciaAdmin(item.adjuntos)}
+                    <p class="mt-3 text-[11px] text-gray-500">${reportante} · ${escaparHtml(item.created_at || '')}</p>
+                    ${item.respuesta ? `<p class="mt-2 rounded-lg bg-white/80 p-2 text-xs text-gray-700"><strong>Respuesta:</strong> ${escaparHtml(item.respuesta)}</p>` : ''}
+                </div>
+            </details>
+            ${activo ? `<div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onclick="actualizarEstadoSugerencia('${escaparHtml(item.id)}', 'en_revision')" class="rounded-lg border border-blue-300 bg-white px-3 py-2 text-xs font-bold text-blue-700">Marcar en revisión</button>
+                    <button type="button" onclick="actualizarEstadoSugerencia('${escaparHtml(item.id)}', 'resuelto')" class="rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white">Aceptar corrección</button>
+                    <button type="button" onclick="actualizarEstadoSugerencia('${escaparHtml(item.id)}', 'rechazado')" class="rounded-lg bg-gray-700 px-3 py-2 text-xs font-bold text-white">Cerrar sin cambio</button>
+                </div>` : ''}
+            </div>
+        </article>`;
+    }).join('');
+}
+
+async function actualizarEstadoSugerencia(id, estado) {
+    if (!tienePermisoAdmin('sugerenciasGestionar')) return alert('No tienes permiso para gestionar el buzón.');
+    let respuesta = '';
+    if (estado === 'resuelto' || estado === 'rechazado') {
+        respuesta = prompt(estado === 'resuelto'
+            ? 'Respuesta o detalle de la corrección (opcional):'
+            : 'Motivo del cierre (opcional):', '') || '';
+    }
+    const { error } = await db.rpc('jc_admin_actualizar_sugerencia', {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion,
+        p_sugerencia_id: id,
+        p_estado: estado,
+        p_respuesta: respuesta.trim() || null
+    });
+    if (error) {
+        console.error('Error actualizando sugerencia:', error);
+        return alert(error.message || 'No se pudo actualizar el reporte.');
+    }
+    await registrarLogAuditoria('Buzón', 'Sugerencias', `Cambió un reporte a ${estado}.`);
+    await cargarSugerenciasAdmin();
+}
+
 const REGLAS_BUCKET = 'documentos-campamento';
 const REGLAS_PATH = 'reglas-y-recomendaciones.pdf';
 
@@ -2985,5 +3633,7 @@ async function eliminarDocumentoReglasAdmin() {
 function cerrarSesion() {
     adminHashSesion = null;
     adminSesion = null;
+    adminUsuarioGlobalId = null;
+    cuentaGlobalPendiente = null;
     location.reload();
 }

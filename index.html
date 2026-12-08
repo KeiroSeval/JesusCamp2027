@@ -40,6 +40,10 @@
                     class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-2 rounded-lg border border-gray-700 transition">
                     <i class="fa-solid fa-user-gear mr-1"></i> Panel Admin
                 </a>
+                <button id="btnCambiarContrasena" type="button" onclick="abrirCambioContrasenaPortal()"
+                    class="hidden text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-lg transition">
+                    Cambiar contraseña
+                </button>
                 <button onclick="regresarInicio()" id="btnNavInicio"
                     class="hidden text-xs bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold px-3 py-2 rounded-lg transition shadow">
                     <i class="fa-solid fa-house mr-1"></i> Regresar al Inicio
@@ -58,23 +62,37 @@
                 <i class="fa-solid fa-id-card"></i>
             </div>
             <h2 class="text-xl font-bold text-gray-900 mb-1">Ingreso de Campamentista</h2>
-            <p class="text-xs text-gray-500 mb-6">Ingresa tu C.I. para gestionar tu perfil, pagos y carta.</p>
+            <p class="text-xs text-gray-500 mb-6">Ingresa con tu usuario y contraseña. Para campamentistas, el usuario inicial es el C.I. y la contraseña inicial también es el C.I.</p>
 
             <form class="space-y-3" onsubmit="event.preventDefault(); buscarCampamentista()">
-                <label for="inputCI" class="sr-only">Cédula de identidad</label>
-                <input type="text" id="inputCI" inputmode="numeric" autocomplete="off" maxlength="24"
+                <label for="inputCI" class="sr-only">Usuario o C.I.</label>
+                <input type="text" id="inputCI" inputmode="text" autocomplete="username" maxlength="60"
                     placeholder="Tu C.I. (ej. 87654321)"
                     class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-lg font-semibold tracking-wider">
-                <label for="inputPasswordCapitan" class="sr-only">Contraseña de capitán, si corresponde</label>
-                <input type="password" id="inputPasswordCapitan" autocomplete="current-password" maxlength="128"
-                    placeholder="Contraseña (solo capitanes)"
+                <label for="inputPasswordCampamentista" class="sr-only">Contraseña</label>
+                <input type="password" id="inputPasswordCampamentista" autocomplete="current-password" maxlength="128"
+                    placeholder="Contraseña"
                     class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-sm">
+                <label for="inputPasswordCapitan" class="sr-only">Contraseña adicional de capitán</label>
+                <input type="password" id="inputPasswordCapitan" autocomplete="current-password" maxlength="128"
+                    placeholder="Contraseña adicional de capitán" class="hidden w-full px-4 py-3 rounded-xl border border-gray-300 text-center text-sm">
                 <button type="submit"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg transition">
                     Ingresar al Portal
                 </button>
             </form>
             <p id="msgBusqueda" class="text-red-500 text-xs mt-3 hidden"></p>
+        </section>
+
+        <section id="cambioPasswordInicial" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-gray-200 text-center max-w-md mx-auto mt-8">
+            <h2 class="text-xl font-bold text-gray-900">Cambia tu contraseña</h2>
+            <p class="text-xs text-gray-500 my-3">Debes reemplazar la contraseña inicial antes de continuar.</p>
+            <form onsubmit="event.preventDefault(); guardarCambioPasswordInicialPortal()" class="space-y-3">
+                <input id="nuevaPasswordInicial" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Nueva contraseña (mín. 12 caracteres)" required class="w-full px-4 py-3 rounded-xl border">
+                <input id="repetirPasswordInicial" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Repite la nueva contraseña" required class="w-full px-4 py-3 rounded-xl border">
+                <button class="w-full bg-indigo-700 text-white font-bold py-3 rounded-xl">Guardar contraseña</button>
+            </form>
+            <p id="mensajeCambioPasswordInicial" class="text-red-600 text-xs mt-3" role="status"></p>
         </section>
 
         <div id="modalReglasCampamento"
@@ -119,6 +137,9 @@
                         <button id="btnTabHistorial" type="button" onclick="cambiarPestanaPerfil('historial')" class="tab-usr-btn portal-sidebar__button">
                             <i class="fa-solid fa-receipt"></i><span>Historial de pagos</span>
                         </button>
+                        <button id="btnTabSugerencias" type="button" onclick="cambiarPestanaPerfil('sugerencias')" class="tab-usr-btn portal-sidebar__button">
+                            <i class="fa-solid fa-bug"></i><span>Observaciones y reportes</span>
+                        </button>
                         <button id="btnTabCapitan" type="button" onclick="cambiarPestanaPerfil('capitan')" class="tab-usr-btn portal-sidebar__button hidden">
                             <i class="fa-solid fa-people-group"></i><span>Mi equipo y actividades</span>
                         </button>
@@ -128,12 +149,12 @@
                 <div class="portal-workspace-content">
 
             <div id="tabUsrInicio" class="tab-usr-content hidden space-y-4">
-                <section class="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5">
+                <section class="portal-home-announcement rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5">
                     <h2 class="text-lg font-black text-indigo-900">Mi resumen</h2>
                     <p class="mt-1 text-sm text-indigo-800">Consulta aquí tu inscripción, pagos y equipo. Elige un módulo del menú para gestionar tus datos y actividades.</p>
                 </section>
                 <!-- CARDS FINANZAS -->
-                <div id="resumenFinanzasPortal" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div id="resumenFinanzasPortal" class="portal-home-announcement grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div
                     class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                     <div>
@@ -172,11 +193,11 @@
                     </div>
                 </div>
             </div>
-            <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="tituloAdvertenciasResumen">
+            <section class="portal-home-announcement rounded-2xl border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="tituloAdvertenciasResumen">
                 <h3 id="tituloAdvertenciasResumen" class="font-bold text-gray-900"><i class="fa-solid fa-list-check mr-2 text-amber-600"></i>Pendientes de tu inscripción</h3>
                 <div id="listaAdvertenciasResumen" class="mt-3 space-y-3" aria-live="polite"></div>
             </section>
-            <section id="bannerSaldoPortal" class="flex flex-col gap-3 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
+            <section id="bannerSaldoPortal" class="portal-home-announcement flex flex-col gap-3 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
                 <div class="flex items-start gap-3">
                     <i id="iconoSaldoPortal" class="fa-solid fa-circle-info mt-0.5 text-xl"></i>
                     <div>
@@ -186,7 +207,7 @@
                 </div>
                 <button id="btnSaldoPortal" type="button" class="shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold">Ver pagos</button>
             </section>
-            <section id="secReglasCampamento" class="rounded-2xl border border-yellow-200 bg-white p-5 shadow-sm">
+            <section id="secReglasCampamento" class="portal-home-announcement rounded-2xl border border-yellow-200 bg-white p-5 shadow-sm">
                 <div class="flex items-center gap-3">
                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-50 text-yellow-700">
                         <i class="fa-solid fa-book-open"></i>
@@ -206,6 +227,10 @@
                 </div>
                 <p id="estadoReglasPublicas" class="mt-3 text-center text-xs text-gray-500" role="status">Verificando documento...</p>
             </section>
+                <section id="secCronogramaPublico" class="hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h2 class="font-bold text-gray-900"><i class="fa-solid fa-calendar-days mr-2 text-indigo-600"></i>Cronograma</h2>
+                    <div id="listaCronogramaPublico" class="mt-4 space-y-2"></div>
+                </section>
             </div>
 
             <!-- CARTA DE COMPROMISO -->
@@ -349,6 +374,7 @@
                         <label for="usrTipoInscripcion" class="text-xs font-bold text-gray-500">Tipo de Inscripción Solicitada</label>
                         <select id="usrTipoInscripcion" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none"></select>
+                        <p id="usrTipoInscripcionCamasEstado" class="mt-1 text-[10px] text-gray-600" role="status" aria-live="polite"></p>
                     </div>
                     <div>
                         <label for="usrActividad" class="text-xs font-bold text-gray-500">Actividad Favorita</label>
@@ -485,6 +511,45 @@
                 </div>
             </div>
 
+            <section id="tabUsrSugerencias" class="tab-usr-content hidden space-y-4">
+                <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                    <h2 class="text-lg font-black text-amber-950"><i class="fa-solid fa-bug mr-2 text-amber-600"></i>Observaciones y reportes</h2>
+                    <p id="resumenSugerenciasCampamentista" class="mt-1 text-sm text-amber-900">Cargando tus observaciones...</p>
+                </section>
+                <section id="listaSugerenciasCampamentista" class="space-y-3" aria-live="polite"></section>
+                <section id="panelNuevaSugerenciaCampamentista" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-900">Añadir una observación</h3>
+                    <p class="mt-1 text-xs text-gray-500">Puedes mantener hasta el máximo permitido de reportes pendientes. Los reportes resueltos no aparecen aquí.</p>
+                    <button id="btnAbrirFormularioSugerenciaCampamentista" type="button" onclick="toggleFormularioSugerenciaCampamentista()"
+                        class="mt-4 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950">
+                        <i class="fa-solid fa-plus mr-1"></i>Añadir reporte
+                    </button>
+                    <form id="formSugerenciaCampamentista" onsubmit="enviarSugerenciaCampamentista(event)" class="mt-4 hidden space-y-3">
+                        <label for="campSugerenciaCategoria" class="block text-xs font-bold text-gray-600">Tipo
+                            <select id="campSugerenciaCategoria" required class="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3 text-sm">
+                                <option value="Error">Error en el sistema</option>
+                                <option value="Sugerencia">Sugerencia de mejora</option>
+                                <option value="Contenido">Problema de contenido o datos</option>
+                                <option value="Otro">Otro problema</option>
+                            </select>
+                        </label>
+                        <label for="campSugerenciaTitulo" class="block text-xs font-bold text-gray-600">Resumen
+                            <input id="campSugerenciaTitulo" type="text" required maxlength="120" minlength="3" class="mt-1 w-full rounded-xl border border-gray-300 p-3 text-sm" placeholder="Describe brevemente el problema">
+                        </label>
+                        <label for="campSugerenciaDescripcion" class="block text-xs font-bold text-gray-600">Detalles
+                            <textarea id="campSugerenciaDescripcion" required maxlength="2000" minlength="10" rows="5" class="mt-1 w-full rounded-xl border border-gray-300 p-3 text-sm" placeholder="¿Qué pasó?, ¿qué esperabas?, ¿cómo reproducirlo?"></textarea>
+                        </label>
+                        <label for="campSugerenciaImagenes" class="block text-xs font-bold text-gray-600">Imágenes (máximo 3, 3 MB cada una)
+                            <input id="campSugerenciaImagenes" type="file" accept="image/jpeg,image/png,image/webp" multiple class="mt-1 block w-full text-xs font-normal">
+                        </label>
+                        <button id="btnEnviarSugerenciaCampamentista" type="submit" class="rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-600">
+                            <i class="fa-solid fa-paper-plane mr-1"></i>Enviar observación
+                        </button>
+                    </form>
+                    <p id="estadoEnvioSugerenciaCampamentista" class="mt-3 text-xs" role="status"></p>
+                </section>
+            </section>
+
             <div id="tabUsrCapitan" class="tab-usr-content hidden">
                 <section id="secPortalCapitan" class="space-y-5">
                     <div class="rounded-2xl bg-indigo-950 p-5 text-white shadow-lg">
@@ -552,10 +617,6 @@
                 </div>
             </div>
 
-            <section id="secCronogramaPublico" class="hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 class="font-bold text-gray-900"><i class="fa-solid fa-calendar-days mr-2 text-indigo-600"></i>Cronograma</h2>
-                <div id="listaCronogramaPublico" class="mt-4 space-y-2"></div>
-            </section>
         </div>
 
     </main>
@@ -610,6 +671,28 @@
                 </a>
             </div>
         </div>
+    </div>
+
+    <div id="modalCambiarContrasenaPortal"
+        class="fixed inset-0 bg-gray-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <form id="formCambiarContrasenaPortal" onsubmit="guardarCambioContrasenaPortal(event)"
+            class="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-gray-900">Cambiar contraseña global</h3>
+            <input id="passwordActualPortal" type="password" autocomplete="current-password" required
+                placeholder="Contraseña actual" class="w-full rounded-lg border p-3 text-sm">
+            <input id="passwordNuevaPortal" type="password" minlength="12" maxlength="128"
+                autocomplete="new-password" required placeholder="Nueva contraseña (mín. 12 caracteres)"
+                class="w-full rounded-lg border p-3 text-sm">
+            <input id="passwordNuevaRepetirPortal" type="password" minlength="12" maxlength="128"
+                autocomplete="new-password" required placeholder="Repite la nueva contraseña"
+                class="w-full rounded-lg border p-3 text-sm">
+            <p id="mensajeCambiarContrasenaPortal" class="text-xs text-red-600" role="status"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="cerrarCambioContrasenaPortal()"
+                    class="rounded-lg bg-gray-200 px-4 py-2 text-sm font-bold text-gray-700">Cancelar</button>
+                <button class="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">Guardar</button>
+            </div>
+        </form>
     </div>
 
     <script src="assets/js/date-format.js"></script>

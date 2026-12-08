@@ -14,6 +14,8 @@ campamentistas y un panel administrativo.
 - **Importación y exportación CSV** para los módulos que la ofrecen.
 - **Competencias** con puntajes por actividad, registro de resultados y
   administración de partidos.
+- **Proyectos asociados a la iglesia**: JC2027, Escuela de discipulado y el
+  portal central Iglesia MRMPH se mantienen como aplicaciones separadas.
 
 ## Tecnologías y estructura
 
@@ -48,3 +50,68 @@ recuperarse si sus URL anteriores no se conservaron.
 Después aplica `20261204_control_diario_marcacion_manual.sql` para permitir
 registrar manualmente ausencias de campamentistas que aparezcan en listas de
 actividades. El control diario mantiene la selección al filtrar y buscar.
+
+## Iglesia MRMPH y Escuela de discipulado
+
+Este repositorio contiene aplicaciones web separadas: JC2027 continúa en la
+raíz; el portal central está en [iglesia-mrmph/](./iglesia-mrmph/) y la Escuela
+de discipulado en [escuela-discipulado/](./escuela-discipulado/). Se pueden
+publicar bajo rutas independientes, por ejemplo `/iglesia-mrmph/` y
+`/escuela-discipulado/`.
+
+Para activar la identidad y el catálogo compartidos, aplica después de las
+migraciones base de JC2027, en este orden:
+
+1. `database/migrations/20261206_iglesia_mrmph_central.sql`
+2. `database/migrations/20261206_escuela_discipulado.sql`
+3. `database/migrations/20261206_jc_gestiones.sql`
+4. `database/migrations/20261206_identidad_global_personas.sql`
+5. `database/migrations/20261206_escuela_clases_feriados.sql`
+6. `database/migrations/20261207_credenciales_globales.sql`
+7. `database/migrations/20261207_jc_gestion_cartas_permiso.sql`
+8. `database/migrations/20261207_jc_sugerencia_inscrito_gestion.sql`
+9. `database/migrations/20261207_jc_cupos_camas.sql`
+10. `database/migrations/20261207_jc_fotos_inscritos.sql`
+
+La migración central importa los administradores actuales como cuentas
+compartidas; una cuenta SuperAdmin (o, si no existe, la primera cuenta
+administrativa) podrá ingresar a Iglesia MRMPH. Las aplicaciones permanecen
+separadas: JC2027 en la raíz, el portal central en `iglesia-mrmph/` y la Escuela
+en `escuela-discipulado/`.
+
+Todas las plataformas usan usuario y contraseña. Los campamentistas y alumnos
+usan el C.I. como usuario y contraseña inicial; administradores y docentes usan
+un usuario personalizado y una contraseña inicial definida al crear su cuenta.
+El primer ingreso obliga a cambiar la contraseña. El cambio desde cualquiera de
+las plataformas actualiza la credencial compartida. En Iglesia MRMPH se asignan
+los accesos a cada proyecto; se puede habilitar una identidad existente para
+otra plataforma sin duplicar su perfil. Las personas de Escuela pueden
+vincularse con inscritos actuales o de gestiones anteriores de JC2027.
+
+La migración de gestiones conserva los datos operativos de cada período y cambia
+la gestión activa sin borrar sus respaldos. Reactivar a un campamentista de una
+gestión anterior crea una inscripción nueva, sin copiar pagos, equipo ni carta
+de compromiso. Al registrar en una nueva gestión, salir del campo C.I. consulta
+el historial y permite rellenar los datos personales y de contacto encontrados;
+la asignación, categoría y pago se definen para el período actual. La gestión
+escolar añade clases, horarios, feriados, asistencia y calificaciones
+configurables; estas últimas comienzan en escala 0–100.
+
+La migración de cupos de camas permite marcar categorías que incluyen cama,
+definir capacidades separadas para varones y mujeres por gestión y, de forma
+opcional (desactivada por defecto), exigir el pago completo aprobado antes de
+confirmar una inscripción con cama. Los comprobantes se revisan desde
+Pendientes; si el cupo se llena antes de aprobar el pago, el pago aprobado queda
+en lista de espera y cuenta como ingreso, pero no reserva cama. Al liberarse un
+cupo, administración admite manualmente a la persona. Las nuevas inscripciones
+requieren género varón o mujer; los valores históricos no se reclasifican.
+La migración de fotos conserva las fotos cargadas durante una preinscripción
+cuando esta se aprueba, e incluye la foto al reutilizar datos de una gestión
+anterior. El formulario permite cargar una foto al inscribir; la
+importación/exportación CSV admite `foto_perfil_url` con una URL pública del
+bucket de fotos de este proyecto.
+
+Las tablas centrales y escolares tienen RLS habilitado, acceso directo revocado
+y operaciones limitadas a funciones RPC que comprueban identidad, estado de
+cuenta y acceso al proyecto. Aplica las migraciones manualmente en Supabase y
+verifica primero el orden y el resultado en una base de pruebas.

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172d4a">
+    <title>Iglesia MRMPH · Administración central</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="./">
+            <span class="brand-mark"><i class="fa-solid fa-church"></i></span>
+            <span><strong>Iglesia MRMPH</strong><small>Administración central de proyectos</small></span>
+        </a>
+        <div class="top-actions">
+            <span id="adminName" class="admin-name hidden"></span>
+            <button id="openPasswordChange" class="button button-outline hidden" type="button">Cambiar contraseña</button>
+            <button id="logoutButton" class="button button-outline hidden" type="button"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+        </div>
+    </header>
+
+    <main>
+        <section id="loginSection" class="login-card">
+            <div class="login-icon"><i class="fa-solid fa-key"></i></div>
+            <p class="eyebrow">PORTAL CENTRAL</p>
+            <h1>Iglesia MRMPH</h1>
+            <p class="muted">Administra el catálogo de proyectos, identidades y accesos de sus usuarios.</p>
+            <form id="loginForm" class="form-stack">
+                <label>Usuario<input id="loginUser" autocomplete="username" maxlength="60" required></label>
+                <label>Contraseña<input id="loginPassword" type="password" autocomplete="current-password" maxlength="128" required></label>
+                <button class="button button-primary full-width" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Ingresar</button>
+            </form>
+            <p id="loginMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="firstLoginSection" class="login-card hidden">
+            <div class="login-icon"><i class="fa-solid fa-lock"></i></div>
+            <p class="eyebrow">PRIMER INGRESO</p>
+            <h1>Actualiza tu contraseña</h1>
+            <p class="muted">Debes cambiar la contraseña inicial antes de administrar los proyectos.</p>
+            <form id="firstLoginForm" class="form-stack">
+                <label>Nueva contraseña<input id="firstNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <label>Repetir contraseña<input id="firstRepeatPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <button class="button button-primary full-width" type="submit">Guardar y continuar</button>
+            </form>
+            <p id="firstPasswordMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="passwordChangeSection" class="login-card hidden">
+            <h2>Cambiar contraseña</h2>
+            <form id="passwordChangeForm" class="form-stack">
+                <label>Contraseña actual<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+                <label>Nueva contraseña<input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <label>Repetir nueva contraseña<input id="repeatPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+                <div class="button-row"><button id="cancelPasswordChange" class="button button-outline" type="button">Cancelar</button><button class="button button-primary" type="submit">Actualizar en todas las plataformas</button></div>
+            </form>
+            <p id="passwordChangeMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="dashboard" class="dashboard hidden">
+            <div class="welcome-row">
+                <div><p class="eyebrow">CENTRO DE PROYECTOS</p><h1>Bienvenido a Iglesia MRMPH</h1>
+                    <p class="muted">Una identidad compartida, con acceso independiente a cada proyecto de la iglesia.</p></div>
+                <div id="connectionState" class="connection-state"><span></span> Sesión central activa</div>
+            </div>
+
+            <section class="section-block">
+                <div class="section-heading"><div><p class="eyebrow">PROYECTOS</p><h2>Proyectos asociados</h2>
+                    <p class="muted">Cada proyecto opera sus propios datos. Las cuentas y permisos se sincronizan aquí.</p></div></div>
+                <div id="projectsGrid" class="project-grid"></div>
+            </section>
+
+            <section class="section-block">
+                <div class="section-heading"><div><p class="eyebrow">IDENTIDADES Y ACCESOS</p><h2>Usuarios y accesos</h2>
+                    <p class="muted">Las cuentas creadas aquí reciben únicamente los accesos seleccionados. Las creadas en un proyecto aparecen aquí automáticamente.</p></div>
+                    <button id="newUserButton" class="button button-primary" type="button"><i class="fa-solid fa-user-plus"></i> Crear cuenta</button></div>
+                <div class="admin-layout">
+                    <form id="userForm" class="content-card form-stack hidden">
+                        <div class="card-title-row"><h3 id="userFormTitle">Nueva cuenta</h3><button id="cancelUserButton" class="icon-button" type="button" aria-label="Cancelar"><i class="fa-solid fa-xmark"></i></button></div>
+                        <input id="userId" type="hidden">
+                        <label>Nombre completo<input id="userName" maxlength="120" required></label>
+                        <label>Usuario<input id="userLogin" maxlength="60" required></label>
+                        <label>Contraseña inicial / nueva
+                            <input id="userPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password">
+                            <small id="passwordHelp" class="field-help">Mínimo 12 caracteres para cuentas administrativas. Las cuentas de alumno/campamentista se crean con el C.I. como contraseña inicial.</small>
+                        </label>
+                        <label>Teléfono <small class="field-help">Requerido para administradores de JC2027.</small><input id="userPhone" maxlength="40"></label>
+                        <label class="check-line"><input id="userCentralAdmin" type="checkbox"> Administrador central (Iglesia MRMPH)</label>
+                        <label class="check-line"><input id="userActive" type="checkbox" checked> Cuenta activa</label>
+                        <div><h4>Acceso a proyectos</h4><div id="accessEditor" class="access-editor"></div></div>
+                        <p id="userMessage" class="message" role="status"></p>
+                        <button class="button button-primary full-width" type="submit">Guardar cuenta y accesos</button>
+                    </form>
+                    <div class="content-card user-list-card">
+                        <div class="table-toolbar"><h3>Cuentas registradas <span id="userCount" class="count-pill">0</span></h3>
+                            <input id="userSearch" type="search" placeholder="Buscar usuario o nombre..."></div>
+                        <div class="table-wrap"><table><thead><tr><th>Persona / cuenta</th><th>Usuario</th><th>Acceso a proyectos</th><th>Estado</th><th></th></tr></thead><tbody id="usersTable"></tbody></table></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section-block">
+                <div class="section-heading"><div><p class="eyebrow">CRECIMIENTO</p><h2>Registrar otro proyecto</h2>
+                    <p class="muted">Añade futuros proyectos al catálogo; cada uno puede conectarse a esta identidad central.</p></div></div>
+                <form id="projectForm" class="content-card project-form">
+                    <label>Clave única<input id="projectKey" pattern="[a-z0-9][a-z0-9_-]*" maxlength="50" placeholder="ej. ministerio_jovenes" required></label>
+                    <label>Nombre visible<input id="projectName" maxlength="120" placeholder="Nombre del proyecto" required></label>
+                    <label>URL o ruta<input id="projectUrl" maxlength="300" placeholder="../nuevo-proyecto/" required></label>
+                    <label>Descripción<input id="projectDescription" maxlength="240" placeholder="¿Para qué sirve?"></label>
+                    <button class="button button-secondary" type="submit"><i class="fa-solid fa-plus"></i> Registrar proyecto</button>
+                </form>
+                <p id="projectMessage" class="message" role="status"></p>
+            </section>
+            <p id="toast" class="toast" role="status"></p>
+        </section>
+    </main>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -4,6 +4,10 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let usuarioActual = null;
+let cuentaGlobalActual = null;
+let hashContrasenaGlobal = null;
+let pendientePrimerIngreso = false;
+let solicitudValidacionCupoCamaPortal = 0;
 const CELULAS_PREDEFINIDAS = [
     'Alfa y Omega', 'Armadura de Dios', 'Beth Shalom', 'Ejercito de Dios', 'Gaditas',
     'Generación de Fuego', 'Getsemaní', 'Hijas del Rey', 'Talita Cumi', 'Segadores', 'Ninguna'
@@ -181,11 +185,65 @@ async function cargarTiposInscripcionPublicos() {
     if (selectUser) {
         selectUser.innerHTML = '<option value="">-- Seleccionar --</option>';
         tiposInscripcionVisibles.forEach(t => {
-            let label = t.es_manual ? `${t.nombre} (Precio personalizado)` : `${t.nombre} (Bs ${t.precio})`;
+            let camaTag = t.incluye_cama ? ' (Incluye cama)' : '';
+            let label = t.es_manual ? `${t.nombre} (Precio personalizado)${camaTag}` : `${t.nombre} (Bs ${t.precio})${camaTag}`;
             selectUser.innerHTML += `<option value="${escaparHtml(t.id)}">${escaparHtml(label)}</option>`;
         });
     }
 }
+
+async function validarCupoCamaPortal(mostrarAlerta = true) {
+    const solicitud = ++solicitudValidacionCupoCamaPortal;
+    const select = document.getElementById('usrTipoInscripcion');
+    const estado = document.getElementById('usrTipoInscripcionCamasEstado');
+    const categoria = tiposInscripcionVisibles.find(tipo => String(tipo.id) === String(select.value));
+    if (!categoria?.incluye_cama || String(select.value) === String(usuarioActual?.tipo_inscripcion_id || '')) {
+        estado.textContent = '';
+        return true;
+    }
+
+    const genero = usuarioActual?.genero;
+    if (!['varon', 'mujer'].includes(genero)) {
+        if (mostrarAlerta) alert('No se puede solicitar una categoría con cama porque el perfil no tiene género varón o mujer.');
+        select.value = String(usuarioActual?.tipo_inscripcion_id || '');
+        return false;
+    }
+    try {
+        const { data, error } = await db.rpc('jc_camas_estado_publico', { p_genero: genero });
+        if (error) throw new Error(error.message);
+        if (!data || typeof data !== 'object') throw new Error('La base de datos devolvió un estado de cupos inválido.');
+        if (solicitud !== solicitudValidacionCupoCamaPortal || select.value !== String(categoria.id)) return false;
+        const categoriaActual = tiposInscripcionVisibles.find(
+            tipo => String(tipo.id) === String(usuarioActual?.tipo_inscripcion_id || '')
+        );
+        const ocupadasTrasCambio = categoriaActual?.incluye_cama && usuarioActual.genero === genero
+            ? Math.max(0, Number(data.ocupadas) - 1)
+            : Number(data.ocupadas);
+        const disponibleTrasCambio = !data.configurada || ocupadasTrasCambio < Number(data.capacidad);
+        if (!disponibleTrasCambio) {
+            estado.textContent = 'Cupo completo para el género seleccionado.';
+            if (mostrarAlerta) alert('No se puede elegir esta modalidad: los cupos de camas para tu género están completos.');
+            select.value = String(usuarioActual?.tipo_inscripcion_id || '');
+            return false;
+        }
+        estado.textContent = data.configurada
+            ? `Camas ocupadas: ${ocupadasTrasCambio} de ${data.capacidad}.`
+            : 'La capacidad de camas aún no está configurada; la solicitud podrá continuar sin límite.';
+        if (data.pago_completo_obligatorio) {
+            estado.textContent += ' La inscripción solo se confirmará cuando administración apruebe el pago completo.';
+        }
+        return true;
+    } catch (error) {
+        if (solicitud !== solicitudValidacionCupoCamaPortal) return false;
+        console.error('Error consultando disponibilidad de camas desde el portal:', error);
+        estado.textContent = `No se pudo validar la disponibilidad: ${error.message}`;
+        if (mostrarAlerta) alert(`No se pudo validar el cupo de camas: ${error.message}`);
+        select.value = String(usuarioActual?.tipo_inscripcion_id || '');
+        return false;
+    }
+}
+
+document.getElementById('usrTipoInscripcion').addEventListener('change', () => validarCupoCamaPortal());
 
 function cambiarPestanaPerfil(tab) {
     const nombreTab = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -203,6 +261,7 @@ function cambiarPestanaPerfil(tab) {
     if (btn) btn.setAttribute('aria-current', 'page');
 
     panel.classList.remove('hidden');
+    if (tab === 'sugerencias') cargarSugerenciasCampamentista();
     const workspace = document.getElementById('portalWorkspace');
     if (workspace && window.matchMedia('(max-width: 767px)').matches && !workspace.classList.contains('sidebar-collapsed')) {
         establecerPortalSidebarVisible(false);
@@ -313,9 +372,15 @@ function togglePortalSidebar() {
 function regresarInicio() {
     if (typeof cerrarSesionCapitanPortal === 'function') cerrarSesionCapitanPortal(false);
     usuarioActual = null;
+    cuentaGlobalActual = null;
+    hashContrasenaGlobal = null;
+    pendientePrimerIngreso = false;
     document.getElementById('inputCI').value = '';
+    document.getElementById('inputPasswordCampamentista').value = '';
     document.getElementById('inputPasswordCapitan').value = '';
+    document.getElementById('inputPasswordCapitan').classList.add('hidden');
     document.getElementById('secPerfil').classList.add('hidden');
+    document.getElementById('cambioPasswordInicial').classList.add('hidden');
     document.getElementById('secCronogramaPublico')?.classList.add('hidden');
     document.getElementById('listaCronogramaPublico')?.replaceChildren();
     establecerPortalSidebarVisible(false);
@@ -324,37 +389,161 @@ function regresarInicio() {
     cambiarPestanaPerfil('carta');
     document.getElementById('secBusqueda').classList.remove('hidden');
     document.getElementById('btnNavAdmin').classList.remove('hidden');
+    document.getElementById('btnCambiarContrasena').classList.add('hidden');
     document.getElementById('btnNavInicio').classList.add('hidden');
+}
+
+async function hashPasswordPortal(password) {
+    const bytes = new TextEncoder().encode(password);
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function buscarCampamentista() {
     const ciInput = document.getElementById('inputCI').value.trim();
+    const password = document.getElementById('inputPasswordCampamentista').value;
     const mensaje = document.getElementById('msgBusqueda');
     if (!/^[a-zA-Z0-9.-]{4,24}$/.test(ciInput)) {
         mensaje.textContent = 'Ingresa un C.I. válido de 4 a 24 caracteres.';
         mensaje.classList.remove('hidden');
         return;
     }
-
-    const verificacionCapitan = await db.rpc('jc_capitan_requiere_password', { p_ci: ciInput });
-    if (verificacionCapitan.error) {
-        console.error('Error verificando el acceso de capitán:', verificacionCapitan.error);
-        mensaje.textContent = 'No se pudo verificar el acceso. Confirma que la migración de capitanes esté instalada e inténtalo nuevamente.';
+    if (!password) {
+        mensaje.textContent = 'Ingresa tu contraseña para continuar.';
         mensaje.classList.remove('hidden');
         return;
     }
 
+    const passwordHash = await hashPasswordPortal(password);
+    const { data: cuenta, error: loginError } = await db.rpc('im_login', {
+        p_usuario: ciInput,
+        p_password_hash: passwordHash
+    });
+    const accesoJC = cuenta?.accesos?.find(acceso => acceso.proyecto_clave === 'jc2027');
+    if (loginError || !cuenta?.id || !accesoJC) {
+        if (loginError) console.error('Error iniciando sesión en JC2027:', loginError);
+        mensaje.textContent = loginError?.message || cuenta?.error || 'Usuario o contraseña incorrectos, o no tienes acceso a JC2027.';
+        mensaje.classList.remove('hidden');
+        return;
+    }
+
+    cuentaGlobalActual = cuenta;
+    hashContrasenaGlobal = passwordHash;
+    if (cuenta.debe_cambiar_password) {
+        pendientePrimerIngreso = true;
+        document.getElementById('secBusqueda').classList.add('hidden');
+        document.getElementById('cambioPasswordInicial').classList.remove('hidden');
+        document.getElementById('btnNavAdmin').classList.add('hidden');
+        mensaje.classList.add('hidden');
+        return;
+    }
+
+    await completarIngresoCampamentista(ciInput, mensaje);
+}
+
+async function guardarCambioPasswordInicialPortal() {
+    const mensaje = document.getElementById('mensajeCambioPasswordInicial');
+    const nueva = document.getElementById('nuevaPasswordInicial').value;
+    const repetir = document.getElementById('repetirPasswordInicial').value;
+    if (!cuentaGlobalActual || !hashContrasenaGlobal || !pendientePrimerIngreso) {
+        mensaje.textContent = 'La sesión expiró. Vuelve a ingresar.';
+        return;
+    }
+    if (nueva.length < 12 || nueva.length > 128) {
+        mensaje.textContent = 'La contraseña debe tener entre 12 y 128 caracteres.';
+        return;
+    }
+    if (nueva !== repetir) {
+        mensaje.textContent = 'Las contraseñas no coinciden.';
+        return;
+    }
+    const passwordNuevoHash = await hashPasswordPortal(nueva);
+    const { error } = await db.rpc('im_cambiar_password', {
+        p_usuario_id: cuentaGlobalActual.id,
+        p_password_hash_actual: hashContrasenaGlobal,
+        p_password_hash_nueva: passwordNuevoHash
+    });
+    if (error) {
+        console.error('Error cambiando la contraseña inicial:', error);
+        mensaje.textContent = error.message || 'No se pudo cambiar la contraseña.';
+        return;
+    }
+    hashContrasenaGlobal = passwordNuevoHash;
+    pendientePrimerIngreso = false;
+    document.getElementById('cambioPasswordInicial').classList.add('hidden');
+    await completarIngresoCampamentista(
+        document.getElementById('inputCI').value.trim(),
+        document.getElementById('msgBusqueda')
+    );
+}
+
+function abrirCambioContrasenaPortal() {
+    const modal = document.getElementById('modalCambiarContrasenaPortal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function cerrarCambioContrasenaPortal() {
+    const modal = document.getElementById('modalCambiarContrasenaPortal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.getElementById('formCambiarContrasenaPortal').reset();
+    document.getElementById('mensajeCambiarContrasenaPortal').textContent = '';
+}
+
+async function guardarCambioContrasenaPortal(event) {
+    event.preventDefault();
+    const mensaje = document.getElementById('mensajeCambiarContrasenaPortal');
+    const actual = document.getElementById('passwordActualPortal').value;
+    const nueva = document.getElementById('passwordNuevaPortal').value;
+    if (nueva.length < 12 || nueva.length > 128) {
+        mensaje.textContent = 'La contraseña debe tener entre 12 y 128 caracteres.';
+        return;
+    }
+    if (nueva !== document.getElementById('passwordNuevaRepetirPortal').value) {
+        mensaje.textContent = 'Las contraseñas nuevas no coinciden.';
+        return;
+    }
+    const actualHash = await hashPasswordPortal(actual);
+    const nuevaHash = await hashPasswordPortal(nueva);
+    const { error } = await db.rpc('im_cambiar_password', {
+        p_usuario_id: cuentaGlobalActual?.id,
+        p_password_hash_actual: actualHash,
+        p_password_hash_nueva: nuevaHash
+    });
+    if (error) {
+        console.error('Error cambiando la contraseña global:', error);
+        mensaje.textContent = error.message || 'No se pudo cambiar la contraseña.';
+        return;
+    }
+    hashContrasenaGlobal = nuevaHash;
+    cerrarCambioContrasenaPortal();
+    alert('La contraseña se actualizó para todas las plataformas.');
+}
+
+async function completarIngresoCampamentista(ciInput, mensaje) {
+    const verificacionCapitan = await db.rpc('jc_capitan_requiere_password', { p_ci: ciInput });
+    if (verificacionCapitan.error) {
+        console.error('Error verificando el acceso de capitán:', verificacionCapitan.error);
+        mensaje.textContent = 'No se pudo verificar el acceso. Inténtalo nuevamente.';
+        mensaje.classList.remove('hidden');
+        return;
+    }
+
+    let inscritoId = null;
+    let accesoCapitan = null;
     if (verificacionCapitan.data) {
-        const password = document.getElementById('inputPasswordCapitan').value;
-        if (!password) {
-            mensaje.textContent = 'Este registro es de un capitán. Ingresa tu contraseña para continuar.';
+        const passwordCapitan = document.getElementById('inputPasswordCapitan');
+        passwordCapitan.classList.remove('hidden');
+        if (!passwordCapitan.value) {
+            mensaje.textContent = 'Ingresa también tu contraseña adicional de capitán.';
             mensaje.classList.remove('hidden');
-            document.getElementById('inputPasswordCapitan').focus();
+            passwordCapitan.focus();
             return;
         }
         const acceso = await db.rpc('jc_capitan_login', {
             p_ci: ciInput,
-            p_password: password
+            p_password: passwordCapitan.value
         });
         if (acceso.error || !acceso.data?.token) {
             if (acceso.error) console.error('Error validando el acceso de capitán:', acceso.error);
@@ -362,55 +551,35 @@ async function buscarCampamentista() {
             mensaje.classList.remove('hidden');
             return;
         }
-        const { data: inscrito, error } = await db
-            .from('inscritos')
-            .select('*, tipos_inscripcion(*)')
-            .eq('id', acceso.data.inscrito_id)
-            .maybeSingle();
-        if (error || !inscrito) {
-            console.error('Error cargando el perfil del capitán:', error);
-            mensaje.textContent = 'Se validó la cuenta, pero no se pudo cargar el perfil. Inténtalo nuevamente o contacta a administración.';
-            mensaje.classList.remove('hidden');
-            await db.rpc('jc_capitan_cerrar_sesion', { p_token: acceso.data.token });
-            return;
-        }
-
-        mensaje.classList.add('hidden');
-        document.getElementById('btnTabCapitan').classList.remove('hidden');
-        usuarioActual = inscrito;
-        await cargarTiposInscripcionPublicos();
-        await cargarPerfil();
-        await cargarCronogramaPublico();
-        await inicializarPortalCapitan(acceso.data, ciInput);
-        cambiarPestanaPerfil(acceso.data.debe_cambiar_password ? 'capitan' : 'inicio');
-        return;
+        inscritoId = acceso.data.inscrito_id;
+        accesoCapitan = acceso.data;
     }
 
     await cargarTiposInscripcionPublicos();
-
-    const { data: inscrito, error } = await db
-        .from('inscritos')
+    const consulta = db.from('inscritos')
         .select('*, tipos_inscripcion(*)')
-        .eq('ci', ciInput)
-        .maybeSingle();
-
-    if (error) {
+    const { data: inscrito, error } = inscritoId
+        ? await consulta.eq('id', inscritoId).maybeSingle()
+        : await consulta.eq('ci', ciInput).maybeSingle();
+    if (error || !inscrito) {
         console.error('Error consultando el perfil del campamentista:', error);
-        mensaje.textContent = 'No se pudo consultar el registro. Revisa tu conexión e inténtalo nuevamente.';
+        mensaje.textContent = 'No se encontró un registro activo para este usuario en la gestión actual.';
         mensaje.classList.remove('hidden');
-        return;
-    }
-    if (!inscrito) {
-        mensaje.textContent = 'No se encontró ningún campamentista registrado con ese C.I.';
-        mensaje.classList.remove('hidden');
+        if (accesoCapitan?.token) await db.rpc('jc_capitan_cerrar_sesion', { p_token: accesoCapitan.token });
         return;
     }
 
     mensaje.classList.add('hidden');
+    document.getElementById('btnTabCapitan').classList.toggle('hidden', !accesoCapitan);
     usuarioActual = inscrito;
     await cargarPerfil();
     await cargarCronogramaPublico();
-    cambiarPestanaPerfil('inicio');
+    if (accesoCapitan) {
+        await inicializarPortalCapitan(accesoCapitan, ciInput);
+        cambiarPestanaPerfil(accesoCapitan.debe_cambiar_password ? 'capitan' : 'inicio');
+    } else {
+        cambiarPestanaPerfil('inicio');
+    }
 }
 
 async function cargarPerfil() {
@@ -421,6 +590,7 @@ async function cargarPerfil() {
     establecerPortalSidebarVisible(!movil);
 
     document.getElementById('btnNavAdmin').classList.add('hidden');
+    document.getElementById('btnCambiarContrasena').classList.remove('hidden');
     document.getElementById('btnNavInicio').classList.remove('hidden');
 
     document.getElementById('usrNombre').value = usuarioActual.nombre_completo || '';
@@ -874,6 +1044,7 @@ function habilitarEdicion() {
 
 async function solicitarCambioDatos() {
     const tipoInscripcionVal = document.getElementById('usrTipoInscripcion').value;
+    if (!await validarCupoCamaPortal()) return;
     const fechaNacEntrada = document.getElementById('usrFechaNac').value.trim();
     const fechaNacimientoISO = convertirFechaNacimientoISO(fechaNacEntrada);
     if (fechaNacEntrada && !fechaNacimientoISO) {
@@ -1055,6 +1226,165 @@ async function abrirModalAyuda() {
 
 function cerrarModalAyuda() {
     document.getElementById('modalAyudaConsultas').classList.add('hidden');
+}
+
+async function cargarSugerenciasCampamentista() {
+    const resumen = document.getElementById('resumenSugerenciasCampamentista');
+    const lista = document.getElementById('listaSugerenciasCampamentista');
+    const boton = document.getElementById('btnEnviarSugerenciaCampamentista');
+    if (!usuarioActual?.ci) {
+        resumen.textContent = 'Inicia sesión en tu perfil para consultar o enviar observaciones.';
+        boton.disabled = true;
+        return;
+    }
+
+    resumen.textContent = 'Cargando tus observaciones...';
+    const { data, error } = await db.rpc('jc_sugerencia_estado', { p_ci: usuarioActual.ci });
+    if (error) {
+        console.error('Error cargando observaciones del campamentista:', error);
+        resumen.textContent = 'No se pudieron cargar tus observaciones. Intenta actualizar el módulo.';
+        lista.replaceChildren();
+        boton.disabled = true;
+        return;
+    }
+
+    const reportes = Array.isArray(data?.reportes) ? data.reportes : [];
+    const maximo = Math.max(1, Number(data?.max_pendientes) || 3);
+    resumen.textContent = `Tienes ${reportes.length} de ${maximo} observación(es) pendiente(s).`;
+    lista.innerHTML = reportes.map(reporte => `
+        <details class="rounded-2xl border ${reporte.estado === 'en_revision' ? 'border-blue-200 bg-blue-50' : 'border-amber-200 bg-white'} p-4 shadow-sm">
+            <summary class="cursor-pointer">
+                <span class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold uppercase text-gray-700">${escaparHtml(reporte.estado === 'en_revision' ? 'En revisión' : 'Pendiente')}</span>
+                <span class="ml-2 text-[10px] font-semibold text-gray-500">${escaparHtml(reporte.categoria)}</span>
+                <span class="mt-2 block text-sm font-bold text-gray-900">${escaparHtml(reporte.titulo)}</span>
+                <span class="mt-1 block text-[10px] font-semibold text-indigo-700">Ver observación y adjuntos</span>
+            </summary>
+            <div class="mt-3 border-t border-gray-200 pt-3">
+                <p class="whitespace-pre-wrap text-xs text-gray-700">${escaparHtml(reporte.descripcion)}</p>
+                ${renderizarImagenesSugerencia(reporte.adjuntos)}
+                ${reporte.respuesta ? `<p class="mt-3 rounded-lg bg-white/80 p-3 text-xs text-gray-700"><strong>Respuesta:</strong> ${escaparHtml(reporte.respuesta)}</p>` : ''}
+            </div>
+        </details>`).join('');
+    boton.disabled = reportes.length >= maximo;
+    document.getElementById('btnAbrirFormularioSugerenciaCampamentista').classList.toggle('hidden', reportes.length >= maximo);
+    document.getElementById('formSugerenciaCampamentista').classList.add('hidden');
+    if (reportes.length >= maximo) {
+        resumen.textContent += ' Alcanzaste el límite; espera a que se resuelva alguna.';
+    }
+}
+
+async function enviarSugerenciaCampamentista(event) {
+    event.preventDefault();
+    if (!usuarioActual?.ci) return alert('Inicia sesión en tu perfil antes de enviar una observación.');
+    const categoria = document.getElementById('campSugerenciaCategoria').value;
+    const titulo = document.getElementById('campSugerenciaTitulo').value.trim();
+    const descripcion = document.getElementById('campSugerenciaDescripcion').value.trim();
+    const estado = document.getElementById('estadoEnvioSugerenciaCampamentista');
+    const archivos = Array.from(document.getElementById('campSugerenciaImagenes').files || []);
+    if (!titulo || !descripcion) return alert('Completa el resumen y los detalles.');
+    const errorArchivos = validarImagenesSugerencia(archivos);
+    if (errorArchivos) {
+        estado.className = 'text-xs text-red-700';
+        estado.textContent = errorArchivos;
+        return;
+    }
+
+    const boton = document.getElementById('btnEnviarSugerenciaCampamentista');
+    boton.disabled = true;
+    let resultado;
+    try {
+        resultado = await db.rpc('jc_sugerencia_crear', {
+            p_ci: usuarioActual.ci,
+            p_categoria: categoria,
+            p_titulo: titulo,
+            p_descripcion: descripcion
+        });
+    } catch (error) {
+        console.error('Error enviando sugerencia:', error);
+        estado.className = 'text-xs text-red-700';
+        estado.textContent = `No se pudo enviar la observación: ${error.message}`;
+        boton.disabled = false;
+        return;
+    }
+    if (resultado.error || !resultado.data) {
+        const error = resultado.error;
+        console.error('Error enviando sugerencia:', error);
+        estado.className = 'text-xs text-red-700';
+        estado.textContent = error?.message || 'No se recibió confirmación del reporte.';
+        boton.disabled = false;
+        return;
+    }
+
+    let mensajeAdjuntos = '';
+    if (archivos.length) {
+        const subida = await subirImagenesSugerencia(resultado.data, archivos);
+        if (subida.rutas.length) {
+            try {
+                const adjuntos = await db.rpc('jc_sugerencia_adjuntar_campamentista', {
+                    p_ci: usuarioActual.ci,
+                    p_sugerencia_id: resultado.data,
+                    p_rutas: subida.rutas
+                });
+                if (adjuntos.error) {
+                    console.error('No se pudieron asociar las imágenes al reporte:', adjuntos.error);
+                    mensajeAdjuntos = ` El reporte quedó guardado, pero no se asociaron las imágenes: ${adjuntos.error.message}`;
+                }
+            } catch (error) {
+                console.error('No se pudieron asociar las imágenes al reporte:', error);
+                mensajeAdjuntos = ` El reporte quedó guardado, pero no se asociaron las imágenes: ${error.message}`;
+            }
+        }
+        if (subida.error) mensajeAdjuntos += ` ${subida.error}`;
+    }
+    document.getElementById('formSugerenciaCampamentista').reset();
+    estado.className = 'text-xs text-green-700';
+    estado.textContent = `Observación enviada a administración.${mensajeAdjuntos}`;
+    await cargarSugerenciasCampamentista();
+}
+
+function toggleFormularioSugerenciaCampamentista() {
+    document.getElementById('formSugerenciaCampamentista').classList.toggle('hidden');
+}
+
+function validarImagenesSugerencia(archivos) {
+    if (archivos.length > 3) return 'Puedes adjuntar hasta 3 imágenes por reporte.';
+    const permitidos = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (archivos.some(archivo => !permitidos.has(archivo.type))) return 'Adjunta imágenes JPG, PNG o WebP.';
+    if (archivos.some(archivo => archivo.size > 3 * 1024 * 1024)) return 'Cada imagen debe pesar 3 MB o menos.';
+    return '';
+}
+
+async function subirImagenesSugerencia(reporteId, archivos) {
+    const extensiones = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    const rutas = [];
+    for (const archivo of archivos) {
+        const ruta = `${reporteId}/${crypto.randomUUID()}.${extensiones[archivo.type]}`;
+        try {
+            const { error } = await db.storage.from('jc-sugerencias-adjuntos')
+                .upload(ruta, archivo, { contentType: archivo.type, upsert: false });
+            if (error) {
+                console.error('Error subiendo imagen del reporte:', error);
+                return { rutas, error: `No se pudieron subir todas las imágenes: ${error.message}` };
+            }
+            rutas.push(ruta);
+        } catch (error) {
+            console.error('Error subiendo imagen del reporte:', error);
+            return { rutas, error: `No se pudieron subir todas las imágenes: ${error.message}` };
+        }
+    }
+    return { rutas, error: '' };
+}
+
+function renderizarImagenesSugerencia(rutas) {
+    const imagenes = Array.isArray(rutas) ? rutas : [];
+    if (!imagenes.length) return '';
+    return `<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">${imagenes.map((ruta, indice) => {
+        const { data } = db.storage.from('jc-sugerencias-adjuntos').getPublicUrl(ruta);
+        const url = urlArchivoSegura(data?.publicUrl);
+        return url
+            ? `<a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir imagen adjunta ${indice + 1}"><img src="${escaparHtml(url)}" alt="Imagen adjunta ${indice + 1}" loading="lazy" class="h-28 w-full rounded-lg border border-gray-200 object-cover"></a>`
+            : '';
+    }).join('')}</div>`;
 }
 
 async function verQrPagoModal() {
