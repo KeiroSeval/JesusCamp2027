@@ -169,6 +169,7 @@ Supabase y en este orden:
 9. `database/migrations/20261207_jc_cupos_camas.sql`
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
 11. `database/migrations/20261209_jc_passwords_unificadas.sql`
+12. `database/migrations/20261209_jc_capitan_config_persistencia.sql`
 
 La central importa administradores existentes, registra proyectos y sincroniza
 altas/cambios de administradores JC. La migración de gestiones guarda los datos
@@ -180,6 +181,8 @@ y calificaciones, y permite importar personas de la gestión JC actual o de una
 anterior. Al salir del campo C.I. al inscribir, JC busca una coincidencia en
 gestiones anteriores y permite rellenar datos personales y de contacto sin
 copiar la asignación del período previo.
+La migración `20261209_jc_capitan_config_persistencia.sql` recrea la fila global
+de visibilidad si falta y usa upsert al guardar, para que los cambios persistan.
 
 La migración `20261207_jc_cupos_camas.sql` debe ejecutarse después de las
 migraciones anteriores. Agrega el indicador de cama a las categorías, cupos por

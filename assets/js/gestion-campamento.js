@@ -483,7 +483,7 @@ function usarDatosInscritoAnterior() {
     mostrarEstadoSugerenciaInscrito('Se copiaron los datos anteriores. Revísalos antes de guardar.');
 }
 
-async function inicializarGestionCampamento() {
+async function cargarGestionesCampamentoAdmin() {
     if (!adminSesion || !tienePermisoAdmin('gestiones')) return;
     const mensaje = document.getElementById('jcGestionMensaje');
     try {
@@ -602,7 +602,7 @@ async function reactivarInscritoAnterior(id, gestionId) {
 
 async function recargarDatosGestion() {
     await cargarTodoElDashboard();
-    await inicializarGestionCampamento();
+    await cargarGestionesCampamentoAdmin();
     if (tienePermisoAdmin('categorias')) await cargarConfiguracionCamas();
     if (typeof inicializarCompetencias === 'function') await inicializarCompetencias();
 }

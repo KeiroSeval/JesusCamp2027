@@ -111,7 +111,7 @@ async function llamarAdminRPC(nombre, parametros) {
     return data;
 }
 
-function inicializarGestionCampamento() {
+function inicializarAdministracionEquipos() {
     const formCronograma = document.getElementById('formCronograma');
     if (formCronograma) formCronograma.onsubmit = guardarItemCronograma;
 
@@ -537,12 +537,14 @@ function renderizarCamposVisiblesCapitan(campos) {
 }
 
 async function cargarConfiguracionCapitanes() {
+    const contenedor = document.getElementById('camposVisiblesCapitan');
+    if (!contenedor) return;
+    contenedor.innerHTML = '<p class="text-xs text-gray-500">Cargando campos disponibles...</p>';
     try {
         const configuracion = await llamarAdminRPC('jc_admin_config_capitan', {});
         const seleccionados = Array.isArray(configuracion?.campos_visibles)
             ? configuracion.campos_visibles
             : ['nombre_completo', 'foto_perfil_url'];
-        const contenedor = document.getElementById('camposVisiblesCapitan');
         const camposDisponibles = (configuracion?.campos_disponibles || [])
             .filter(campo => typeof campo === 'string' && campo !== 'nombre_completo' &&
                 !campoNoConfigurableCapitan(campo));

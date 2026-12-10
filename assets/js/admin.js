@@ -1059,8 +1059,11 @@ function cambiarPestana(tab) {
     if (tab === 'competencias') {
         inicializarCompetencias();
     }
-    if (tab === 'gestiones') {
-        inicializarGestionCampamento();
+    if (tab === 'gestiones') cargarGestionesCampamentoAdmin();
+    if (tab === 'capitanes') {
+        inicializarAdministracionEquipos().catch(error => {
+            console.error('Error inicializando administración de equipos:', error);
+        });
     }
 }
 
@@ -1645,8 +1648,11 @@ async function completarInicioSesionAdmin(admin, passwordHash, globalUserId) {
     await cargarTiposInscripcion();
     aplicarPermisosVisuales();
     await cargarTodoElDashboard();
-    if (typeof inicializarGestionCampamento === 'function') {
-        await inicializarGestionCampamento();
+    if (typeof inicializarAdministracionEquipos === 'function') {
+        await inicializarAdministracionEquipos();
+    }
+    if (typeof cargarGestionesCampamentoAdmin === 'function') {
+        await cargarGestionesCampamentoAdmin();
     }
     const primeraPestanaDisponible = Array.from(document.querySelectorAll('.tab-btn'))
         .find(boton => getComputedStyle(boton).display !== 'none');

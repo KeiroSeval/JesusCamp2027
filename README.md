@@ -73,12 +73,17 @@ migraciones base de JC2027, en este orden:
 9. `database/migrations/20261207_jc_cupos_camas.sql`
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
 11. `database/migrations/20261209_jc_passwords_unificadas.sql`
+12. `database/migrations/20261209_jc_capitan_config_persistencia.sql`
 
 La migración central importa los administradores actuales como cuentas
 compartidas; una cuenta SuperAdmin (o, si no existe, la primera cuenta
 administrativa) podrá ingresar a Iglesia MRMPH. Las aplicaciones permanecen
 separadas: JC2027 en la raíz, el portal central en `iglesia-mrmph/` y la Escuela
 en `escuela-discipulado/`.
+
+La migración `20261209_jc_capitan_config_persistencia.sql` restaura la fila
+global de configuración de campos visibles si falta y guarda los cambios
+mediante upsert.
 
 Todas las plataformas usan usuario y contraseña. Los campamentistas y alumnos
 usan el C.I. como usuario y contraseña inicial; administradores y docentes usan
