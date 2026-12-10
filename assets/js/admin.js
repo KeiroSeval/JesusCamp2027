@@ -2079,9 +2079,45 @@ function renderizarTablaInscritos() {
       ${puedeEditarInscritos ? `<button onclick="abrirModalEditarCampamentista(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300 transition" title="Editar">
         <i class="fa-solid fa-pencil text-xs"></i>
       </button>` : ''}
+      ${puedeEditarInscritos ? `<button type="button" onclick="restablecerContrasenaInscrito(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="ml-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-amber-900 transition hover:bg-amber-100" title="Restablecer contraseña compartida al C.I." aria-label="Restablecer contraseña de ${escaparHtml(i.nombre_completo)}">
+        <i class="fa-solid fa-key text-xs"></i>
+      </button>` : ''}
     </td>
   </tr>`;
     });
+}
+
+async function restablecerContrasenaInscrito(inscritoId) {
+    if (!tienePermisoAdmin('inscritosEditar')) {
+        alert('No tienes permiso para restablecer contraseñas de campamentistas.');
+        return false;
+    }
+    const inscrito = listaInscritosGlobal.find(persona => String(persona.id) === String(inscritoId));
+    if (!inscrito) {
+        alert('No se encontró el campamentista seleccionado.');
+        return false;
+    }
+    if (!inscrito.ci) {
+        alert('El campamentista no tiene un C.I. válido para restablecer su contraseña.');
+        return false;
+    }
+    if (!confirm(`¿Restablecer la contraseña compartida de ${inscrito.nombre_completo} al C.I. y exigir el cambio en el próximo ingreso? El cambio también afecta los otros accesos de esta cuenta.`)) {
+        return false;
+    }
+
+    const { error } = await db.rpc('jc_admin_restablecer_password_inscrito', {
+        p_admin_id: String(adminSesion.id),
+        p_password_hash: adminHashSesion,
+        p_inscrito_id: String(inscrito.id)
+    });
+    if (error) {
+        console.error('Error restableciendo la contraseña del campamentista:', error);
+        alert(`No se pudo restablecer la contraseña: ${error.message}`);
+        return false;
+    }
+    await registrarLogAuditoria('Restablecer contraseña', 'Inscritos', `Restableció la contraseña compartida de ${inscrito.nombre_completo}.`);
+    alert('Contraseña restablecida al C.I. Se solicitará cambiarla en el próximo ingreso.');
+    return true;
 }
 
 function guardarPlantillaReporte() {

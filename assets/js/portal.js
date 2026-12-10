@@ -249,8 +249,6 @@ function cambiarPestanaPerfil(tab) {
     const nombreTab = tab.charAt(0).toUpperCase() + tab.slice(1);
     const panel = document.getElementById(`tabUsr${nombreTab}`);
     if (!panel) return;
-    const debeCambiarPassword = !document.getElementById('formCambiarPasswordCapitan').classList.contains('hidden');
-    if (debeCambiarPassword && tab !== 'capitan') return;
 
     document.querySelectorAll('.tab-usr-content').forEach(c => c.classList.add('hidden'));
     document.querySelectorAll('.tab-usr-btn').forEach(b => {
@@ -371,14 +369,13 @@ function togglePortalSidebar() {
 
 function regresarInicio() {
     if (typeof cerrarSesionCapitanPortal === 'function') cerrarSesionCapitanPortal(false);
+    cerrarCambioContrasenaPortal();
     usuarioActual = null;
     cuentaGlobalActual = null;
     hashContrasenaGlobal = null;
     pendientePrimerIngreso = false;
     document.getElementById('inputCI').value = '';
     document.getElementById('inputPasswordCampamentista').value = '';
-    document.getElementById('inputPasswordCapitan').value = '';
-    document.getElementById('inputPasswordCapitan').classList.add('hidden');
     document.getElementById('secPerfil').classList.add('hidden');
     document.getElementById('cambioPasswordInicial').classList.add('hidden');
     document.getElementById('secCronogramaPublico')?.classList.add('hidden');
@@ -389,7 +386,6 @@ function regresarInicio() {
     cambiarPestanaPerfil('carta');
     document.getElementById('secBusqueda').classList.remove('hidden');
     document.getElementById('btnNavAdmin').classList.remove('hidden');
-    document.getElementById('btnCambiarContrasena').classList.add('hidden');
     document.getElementById('btnNavInicio').classList.add('hidden');
 }
 
@@ -533,17 +529,9 @@ async function completarIngresoCampamentista(ciInput, mensaje) {
     let inscritoId = null;
     let accesoCapitan = null;
     if (verificacionCapitan.data) {
-        const passwordCapitan = document.getElementById('inputPasswordCapitan');
-        passwordCapitan.classList.remove('hidden');
-        if (!passwordCapitan.value) {
-            mensaje.textContent = 'Ingresa también tu contraseña adicional de capitán.';
-            mensaje.classList.remove('hidden');
-            passwordCapitan.focus();
-            return;
-        }
         const acceso = await db.rpc('jc_capitan_login', {
             p_ci: ciInput,
-            p_password: passwordCapitan.value
+            p_password_hash: hashContrasenaGlobal
         });
         if (acceso.error || !acceso.data?.token) {
             if (acceso.error) console.error('Error validando el acceso de capitán:', acceso.error);
@@ -576,7 +564,7 @@ async function completarIngresoCampamentista(ciInput, mensaje) {
     await cargarCronogramaPublico();
     if (accesoCapitan) {
         await inicializarPortalCapitan(accesoCapitan, ciInput);
-        cambiarPestanaPerfil(accesoCapitan.debe_cambiar_password ? 'capitan' : 'inicio');
+        cambiarPestanaPerfil('inicio');
     } else {
         cambiarPestanaPerfil('inicio');
     }
@@ -590,7 +578,6 @@ async function cargarPerfil() {
     establecerPortalSidebarVisible(!movil);
 
     document.getElementById('btnNavAdmin').classList.add('hidden');
-    document.getElementById('btnCambiarContrasena').classList.remove('hidden');
     document.getElementById('btnNavInicio').classList.remove('hidden');
 
     document.getElementById('usrNombre').value = usuarioActual.nombre_completo || '';

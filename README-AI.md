@@ -22,11 +22,13 @@ RULETA EN ORDEN DE:
 
 Antes de publicar los cambios, ejecutar en Supabase SQL Editor:
 `database/migrations/20261129_campamento_capitanes_actividades.sql`.
-La migración agrega campos de género y foto, autenticación de capitanes con
-contraseñas bcrypt, sesiones de 12 horas, listas de participantes, fechas
-obligatorias, mínimos de participantes por equipo en actividades y el cronograma.
-Todos los equipos con campamentistas asignados se incluyen automáticamente; no
-se seleccionan por actividad. Para activar la configuración de campos visibles y los permisos modulares,
+La migración agrega campos de género y foto, autenticación inicial de capitanes,
+sesiones de 12 horas, listas de participantes, fechas obligatorias, mínimos de
+participantes por equipo en actividades y el cronograma. La migración
+`20261209_jc_passwords_unificadas.sql` reemplaza la contraseña local de capitán
+por la credencial global compartida con campamentistas. Todos los equipos con
+campamentistas asignados se incluyen automáticamente; no se seleccionan por
+actividad. Para activar la configuración de campos visibles y los permisos modulares,
 aplica también `database/migrations/20261129_permisos_modulares_y_datos_capitan.sql`
 después de la migración principal. Luego aplica
 `database/migrations/20261129_fecha_hora_cronograma_roles.sql` para que el acceso
@@ -57,11 +59,15 @@ esquema.
 
 - Asigna género y equipo a cada campamentista antes de habilitarlo como capitán.
   La base de datos impide dos capitanes del mismo género en un equipo.
-- La contraseña inicial/restablecida es el C.I.; el sistema exige cambiarla en el
-  primer ingreso. Cada actividad configura su mínimo de participantes por equipo
-  (por defecto 1); capitanes y administración deben completar ese mínimo antes de
-  habilitar puntuaciones, partidos o eventos. El roster deportivo usa estas mismas
-  listas centrales.
+- Capitanes y campamentistas ingresan con una sola contraseña global: el C.I. es
+  la contraseña inicial o restablecida, y el sistema exige cambiarla en el
+  siguiente ingreso. Administración puede restablecerla desde el directorio de
+  inscritos o la gestión de capitanes; como la identidad es compartida, el cambio
+  también afecta los otros accesos de esa cuenta.
+- Cada actividad configura su mínimo de participantes por equipo (por defecto
+  1); capitanes y administración deben completar ese mínimo antes de habilitar
+  puntuaciones, partidos o eventos. El roster deportivo usa estas mismas listas
+  centrales.
 - El control diario considera participante a quien aparece en al menos una lista
   de ese día. Antes de registrar sanciones deben estar completos los mínimos de
   todos los equipos en las actividades del día. Administración confirma
@@ -162,6 +168,7 @@ Supabase y en este orden:
 8. `database/migrations/20261207_jc_sugerencia_inscrito_gestion.sql`
 9. `database/migrations/20261207_jc_cupos_camas.sql`
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
+11. `database/migrations/20261209_jc_passwords_unificadas.sql`
 
 La central importa administradores existentes, registra proyectos y sincroniza
 altas/cambios de administradores JC. La migración de gestiones guarda los datos

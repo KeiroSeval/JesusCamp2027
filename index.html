@@ -28,11 +28,11 @@
                     class="hidden rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-white transition hover:bg-gray-700">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <button onclick="regresarInicio()" class="flex min-w-0 items-center space-x-2 text-left focus:outline-none group">
+                <span class="flex min-w-0 items-center space-x-2 text-left group">
                     <i class="fa-solid fa-campground text-yellow-400 text-xl group-hover:scale-110 transition-transform"></i>
                     <span class="font-bold text-lg tracking-wide group-hover:text-yellow-400 transition-colors">JESUS CAMP
                         2027</span>
-                </button>
+                </span>
             </div>
 
             <div id="contenedorNavBoton">
@@ -40,13 +40,9 @@
                     class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-2 rounded-lg border border-gray-700 transition">
                     <i class="fa-solid fa-user-gear mr-1"></i> Panel Admin
                 </a>
-                <button id="btnCambiarContrasena" type="button" onclick="abrirCambioContrasenaPortal()"
-                    class="hidden text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-lg transition">
-                    Cambiar contraseña
-                </button>
                 <button onclick="regresarInicio()" id="btnNavInicio"
                     class="hidden text-xs bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold px-3 py-2 rounded-lg transition shadow">
-                    <i class="fa-solid fa-house mr-1"></i> Regresar al Inicio
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i> Salir
                 </button>
             </div>
         </div>
@@ -73,9 +69,6 @@
                 <input type="password" id="inputPasswordCampamentista" autocomplete="current-password" maxlength="128"
                     placeholder="Contraseña"
                     class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-center text-sm">
-                <label for="inputPasswordCapitan" class="sr-only">Contraseña adicional de capitán</label>
-                <input type="password" id="inputPasswordCapitan" autocomplete="current-password" maxlength="128"
-                    placeholder="Contraseña adicional de capitán" class="hidden w-full px-4 py-3 rounded-xl border border-gray-300 text-center text-sm">
                 <button type="submit"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg transition">
                     Ingresar al Portal
@@ -119,7 +112,7 @@
         <!-- VISTA DE PERFIL -->
         <div id="secPerfil" class="hidden space-y-6">
             <div id="portalWorkspace" class="portal-workspace sidebar-collapsed">
-                <aside id="portalSidebar" class="portal-sidebar rounded-r-2xl border border-gray-200 bg-white p-3 shadow-xl" aria-label="Módulos del campamentista">
+                <aside id="portalSidebar" class="portal-sidebar rounded-r-2xl border border-gray-200 bg-white p-3 shadow-xl" aria-label="Menú del campamentista">
                     <p class="px-3 pt-1 pb-2 text-[10px] font-extrabold uppercase tracking-widest text-gray-400">Mi campamento</p>
                     <nav class="portal-sidebar__nav">
                         <button id="btnTabInicio" type="button" onclick="cambiarPestanaPerfil('inicio')" aria-current="page" class="tab-usr-btn portal-sidebar__button">
@@ -142,6 +135,9 @@
                         </button>
                         <button id="btnTabCapitan" type="button" onclick="cambiarPestanaPerfil('capitan')" class="tab-usr-btn portal-sidebar__button hidden">
                             <i class="fa-solid fa-people-group"></i><span>Mi equipo y actividades</span>
+                        </button>
+                        <button id="btnCambiarContrasena" type="button" onclick="abrirCambioContrasenaPortal()" class="portal-sidebar__button">
+                            <i class="fa-solid fa-key"></i><span>Cambiar contraseña</span>
                         </button>
                     </nav>
                 </aside>
@@ -564,16 +560,6 @@
                             <button type="button" onclick="cerrarSesionCapitanPortal()" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Cerrar sesión</button>
                         </div>
                     </div>
-                    <form id="formCambiarPasswordCapitan" class="hidden space-y-3 rounded-2xl border border-yellow-300 bg-yellow-50 p-5">
-                        <h3 class="font-bold text-yellow-900">Crea una contraseña nueva para continuar</h3>
-                        <p class="text-xs text-yellow-900">Debe tener al menos 10 caracteres, una letra y un número.</p>
-                        <label for="nuevaPasswordCapitan" class="block text-xs font-bold text-gray-700">Nueva contraseña</label>
-                        <input id="nuevaPasswordCapitan" type="password" required minlength="10" autocomplete="new-password" class="w-full rounded-lg border p-3">
-                        <label for="confirmarPasswordCapitan" class="block text-xs font-bold text-gray-700">Confirmar contraseña</label>
-                        <input id="confirmarPasswordCapitan" type="password" required minlength="10" autocomplete="new-password" class="w-full rounded-lg border p-3">
-                        <button type="submit" class="portal-button-primary rounded-xl px-4 py-2.5 text-sm font-bold">Actualizar contraseña</button>
-                        <p id="estadoPasswordCapitan" class="text-xs" role="status"></p>
-                    </form>
                     <div id="contenidoPortalCapitan" class="hidden space-y-5">
                         <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                             <h3 class="font-bold text-gray-900">Mi equipo</h3>

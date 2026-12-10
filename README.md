@@ -72,6 +72,7 @@ migraciones base de JC2027, en este orden:
 8. `database/migrations/20261207_jc_sugerencia_inscrito_gestion.sql`
 9. `database/migrations/20261207_jc_cupos_camas.sql`
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
+11. `database/migrations/20261209_jc_passwords_unificadas.sql`
 
 La migración central importa los administradores actuales como cuentas
 compartidas; una cuenta SuperAdmin (o, si no existe, la primera cuenta
@@ -82,11 +83,15 @@ en `escuela-discipulado/`.
 Todas las plataformas usan usuario y contraseña. Los campamentistas y alumnos
 usan el C.I. como usuario y contraseña inicial; administradores y docentes usan
 un usuario personalizado y una contraseña inicial definida al crear su cuenta.
-El primer ingreso obliga a cambiar la contraseña. El cambio desde cualquiera de
-las plataformas actualiza la credencial compartida. En Iglesia MRMPH se asignan
-los accesos a cada proyecto; se puede habilitar una identidad existente para
-otra plataforma sin duplicar su perfil. Las personas de Escuela pueden
-vincularse con inscritos actuales o de gestiones anteriores de JC2027.
+Capitanes y campamentistas usan una sola contraseña global; el C.I. es su
+contraseña inicial o restablecida y el primer ingreso después de ese cambio
+obliga a actualizarla. Administración puede restablecerla desde el directorio
+de inscritos o la gestión de capitanes; al ser una identidad compartida, el
+cambio afecta también los otros accesos de esa cuenta. El cambio desde
+cualquiera de las plataformas actualiza la credencial compartida. En Iglesia
+MRMPH se asignan los accesos a cada proyecto; se puede habilitar una identidad
+existente para otra plataforma sin duplicar su perfil. Las personas de Escuela
+pueden vincularse con inscritos actuales o de gestiones anteriores de JC2027.
 
 La migración de gestiones conserva los datos operativos de cada período y cambia
 la gestión activa sin borrar sus respaldos. Reactivar a un campamentista de una

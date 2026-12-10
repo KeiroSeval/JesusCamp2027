@@ -116,6 +116,10 @@
         padding-inline: .75rem;
     }
 
+    #tabInscritos > div:first-child {
+        padding: 1rem;
+    }
+
     .admin-workspace {
         margin-left: 0;
     }
@@ -213,7 +217,18 @@ summary:focus-visible {
     }
 }
 
+#contenedorBuscarInscrito {
+    flex: 0 0 16rem;
+    width: 16rem;
+}
+
 @media (max-width: 767px) {
+    #contenedorBuscarInscrito {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+    }
+
     input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
     select,
     textarea {
@@ -249,6 +264,23 @@ summary:focus-visible {
         overflow-y: auto;
         overscroll-behavior: contain;
     }
+
+    #tabInscritos #btnImportarInscritos {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+    }
+}
+
+#tabParticipantes button[onclick="exportarRosterCsv()"],
+#tabParticipantes #btnImportarRoster {
+    border-color: #d1d5db;
+    color: #374151;
+}
+
+#tabParticipantes button[onclick="exportarRosterCsv()"]:hover,
+#tabParticipantes #btnImportarRoster:hover {
+    background-color: #f9fafb;
 }
 
 .competencia-modal__panel {

@@ -480,7 +480,7 @@ function pintarCapitanesAdmin(inscritos) {
                 <input type="checkbox" data-capitan-id="${escaparHtml(inscrito.id)}" ${inscrito.es_capitan ? 'checked' : ''} ${!estadoHabilitacion.habilitado && !inscrito.es_capitan ? 'disabled' : ''}>
                 Capitán
             </label>
-            ${inscrito.es_capitan ? `<button type="button" data-reset-capitan="${escaparHtml(inscrito.id)}" class="rounded-lg bg-yellow-100 px-3 py-2 text-xs font-bold text-yellow-900">Restablecer clave</button>` : ''}
+            ${inscrito.es_capitan ? `<button type="button" data-reset-capitan="${escaparHtml(inscrito.id)}" class="rounded-lg bg-yellow-100 px-3 py-2 text-xs font-bold text-yellow-900">Restablecer contraseña</button>` : ''}
         </article>`;
     }).join('');
 
@@ -493,7 +493,7 @@ function pintarCapitanesAdmin(inscritos) {
                     p_habilitado: input.checked
                 });
                 mostrarEstadoGestion('estadoCapitanesAdmin', input.checked
-                    ? 'Capitán asignado. Su contraseña temporal es el carnet.'
+                    ? 'Capitán asignado. Ingresará con la contraseña global de su cuenta.'
                     : 'Acceso de capitán desactivado.');
                 await cargarCapitanesAdmin();
             } catch (error) {
@@ -507,13 +507,13 @@ function pintarCapitanesAdmin(inscritos) {
 
     contenedor.querySelectorAll('[data-reset-capitan]').forEach(button => {
         button.addEventListener('click', async () => {
-            if (!confirm('¿Restablecer la contraseña al carnet y exigir el cambio en el próximo ingreso?')) return;
+            if (!confirm('¿Restablecer la contraseña compartida al C.I. y exigir el cambio en el próximo ingreso? El cambio también afecta los otros accesos de esta cuenta.')) return;
             button.disabled = true;
             try {
-                await llamarAdminRPC('jc_admin_restablecer_password_capitan', {
+                await llamarAdminRPC('jc_admin_restablecer_password_inscrito', {
                     p_inscrito_id: button.dataset.resetCapitan
                 });
-                mostrarEstadoGestion('estadoCapitanesAdmin', 'Contraseña restablecida al carnet; se solicitará un cambio al iniciar sesión.');
+                mostrarEstadoGestion('estadoCapitanesAdmin', 'Contraseña compartida restablecida al C.I.; deberá cambiarla al iniciar sesión.');
                 await cargarCapitanesAdmin();
             } catch (error) {
                 console.error('Error restableciendo contraseña de capitán:', error);
@@ -1051,13 +1051,6 @@ function renderizarCronogramaAdmin() {
         input.addEventListener('change', () => guardarVisibilidadCronogramaItem(input.dataset.visibilidadCronograma, input.checked)));
 }
 
-function bloquearModulosRegularesCapitan(bloquear) {
-    ['btnTabCarta', 'btnTabDatos', 'btnTabPago', 'btnTabHistorial'].forEach(id => {
-        const boton = document.getElementById(id);
-        if (boton) boton.disabled = bloquear;
-    });
-}
-
 async function guardarItemCronograma(event) {
     event.preventDefault();
     const fecha = convertirFechaDDMMYYYYaISO(document.getElementById('cronogramaFecha').value);
@@ -1389,44 +1382,12 @@ async function inicializarPortalCapitan(acceso, ci) {
     tokenCapitanPortal = acceso.token;
     ciCapitanPortal = ci;
     idCapitanPortal = acceso.inscrito_id;
-    document.getElementById('inputPasswordCapitan').value = '';
     document.getElementById('secPortalCapitan').classList.remove('hidden');
-    document.getElementById('formCambiarPasswordCapitan').classList.toggle('hidden', !acceso.debe_cambiar_password);
-    document.getElementById('contenidoPortalCapitan').classList.toggle('hidden', !!acceso.debe_cambiar_password);
-    document.getElementById('resumenFinanzasPortal').classList.toggle('hidden', !!acceso.debe_cambiar_password);
-    bloquearModulosRegularesCapitan(!!acceso.debe_cambiar_password);
-    document.getElementById('tituloPortalCapitan').textContent = `Hola, ${acceso.nombre || ci}`;
-    document.getElementById('equipoPortalCapitan').textContent = acceso.equipo || '';
-    if (acceso.debe_cambiar_password) {
-        document.getElementById('formCambiarPasswordCapitan').onsubmit = cambiarPasswordCapitan;
-        return;
-    }
-    await cargarDatosPortalCapitan();
-}
-
-async function cambiarPasswordCapitan(event) {
-    event.preventDefault();
-    const password = document.getElementById('nuevaPasswordCapitan').value;
-    const confirmacion = document.getElementById('confirmarPasswordCapitan').value;
-    if (password !== confirmacion) {
-        mostrarEstadoGestion('estadoPasswordCapitan', 'Las contraseñas no coinciden.', true);
-        return;
-    }
-    const { error } = await db.rpc('jc_capitan_cambiar_password', {
-        p_token: tokenCapitanPortal,
-        p_password_nueva: password
-    });
-    if (error) {
-        console.error('Error cambiando contraseña de capitán:', error);
-        mostrarEstadoGestion('estadoPasswordCapitan', error.message, true);
-        return;
-    }
-    document.getElementById('formCambiarPasswordCapitan').classList.add('hidden');
     document.getElementById('contenidoPortalCapitan').classList.remove('hidden');
     document.getElementById('resumenFinanzasPortal').classList.remove('hidden');
-    bloquearModulosRegularesCapitan(false);
+    document.getElementById('tituloPortalCapitan').textContent = `Hola, ${acceso.nombre || ci}`;
+    document.getElementById('equipoPortalCapitan').textContent = acceso.equipo || '';
     await cargarDatosPortalCapitan();
-    cambiarPestanaPerfil('inicio');
 }
 
 async function cargarDatosPortalCapitan() {
@@ -1769,12 +1730,8 @@ function cerrarSesionCapitanPortal(volverInicio = true) {
     idCapitanPortal = null;
     miembrosEquipoCapitan = [];
     actividadesCapitan = [];
-    bloquearModulosRegularesCapitan(false);
-    document.getElementById('formCambiarPasswordCapitan')?.classList.add('hidden');
     document.getElementById('contenidoPortalCapitan')?.classList.add('hidden');
     document.getElementById('resumenFinanzasPortal')?.classList.remove('hidden');
-    document.getElementById('nuevaPasswordCapitan').value = '';
-    document.getElementById('confirmarPasswordCapitan').value = '';
     if (token) {
         db.rpc('jc_capitan_cerrar_sesion', { p_token: token }).then(({ error }) => {
             if (error) console.error('Error cerrando sesión de capitán:', error);
