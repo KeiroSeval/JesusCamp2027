@@ -78,7 +78,12 @@ async function login(event) {
 
     if (error) {
         console.error('Error validando el acceso a Escuela de discipulado:', error);
-        showMessage('loginMessage', 'No se pudo validar el acceso. Revisa la conexión e inténtalo nuevamente.');
+        showMessage(
+            'loginMessage',
+            error.message === 'Usuario o contraseña incorrectos.'
+                ? 'Usuario o contraseña incorrectos.'
+                : 'No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.'
+        );
         return;
     }
     if (!admin) {

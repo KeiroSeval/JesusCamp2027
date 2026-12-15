@@ -1556,9 +1556,11 @@ async function iniciarSesionAdmin(e) {
     });
     if (loginError) {
         console.error('Error validando el acceso administrativo:', loginError);
-        return alert('No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.');
+        return alert(loginError.message === 'Usuario o contraseña incorrectos.'
+            ? 'Usuario o contraseña incorrectos.'
+            : 'No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.');
     }
-    if (!cuenta?.id) return alert('Credenciales incorrectas');
+    if (!cuenta?.id) return alert('Usuario o contraseña incorrectos.');
     const accesoJC = cuenta.accesos?.find(acceso =>
         acceso.proyecto_clave === 'jc2027' && ['admin', 'superadmin'].includes(acceso.rol_codigo)
     );

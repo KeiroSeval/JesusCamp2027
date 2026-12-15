@@ -416,9 +416,20 @@ async function buscarCampamentista() {
         p_password_hash: passwordHash
     });
     const accesoJC = cuenta?.accesos?.find(acceso => acceso.proyecto_clave === 'jc2027');
-    if (loginError || !cuenta?.id || !accesoJC) {
-        if (loginError) console.error('Error iniciando sesión en JC2027:', loginError);
-        mensaje.textContent = loginError?.message || cuenta?.error || 'Usuario o contraseña incorrectos, o no tienes acceso a JC2027.';
+    if (loginError || !cuenta?.id) {
+        if (loginError) {
+            console.error('Error iniciando sesión en JC2027:', loginError);
+            mensaje.textContent = loginError.message === 'Usuario o contraseña incorrectos.'
+                ? 'Usuario o contraseña incorrectos.'
+                : 'No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.';
+        } else {
+            mensaje.textContent = 'Usuario o contraseña incorrectos.';
+        }
+        mensaje.classList.remove('hidden');
+        return;
+    }
+    if (!accesoJC) {
+        mensaje.textContent = 'Tu cuenta no tiene acceso a JC2027.';
         mensaje.classList.remove('hidden');
         return;
     }

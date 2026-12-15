@@ -53,7 +53,12 @@ async function login(event) {
     });
     if (error) {
         console.error('Error iniciando sesión en Iglesia MRMPH:', error);
-        showMessage('loginMessage', 'No se pudo iniciar sesión. Revisa las credenciales o la conexión.');
+        showMessage(
+            'loginMessage',
+            error.message === 'Usuario o contraseña incorrectos.'
+                ? 'Usuario o contraseña incorrectos.'
+                : 'No se pudo validar el acceso. Revisa tu conexión e inténtalo nuevamente.'
+        );
         return;
     }
     if (!data?.central_admin) {
