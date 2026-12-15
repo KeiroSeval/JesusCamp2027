@@ -170,6 +170,11 @@ Supabase y en este orden:
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
 11. `database/migrations/20261209_jc_passwords_unificadas.sql`
 12. `database/migrations/20261209_jc_capitan_config_persistencia.sql`
+13. `database/migrations/20261210_jc_seguimiento_inscritos_staff.sql`
+14. `database/migrations/20261210_jc_gestion_restaurar_configuracion_sin_id.sql`
+15. `database/migrations/20261210_jc_gestion_restaurar_roster_antes_puntajes.sql`
+16. `database/migrations/20261210_jc_cartas_archivo_omitir_restauracion.sql`
+17. `database/migrations/20261210_jc_gestion_reconstruir_roster_desde_actividad.sql`
 
 La central importa administradores existentes, registra proyectos y sincroniza
 altas/cambios de administradores JC. La migración de gestiones guarda los datos
@@ -183,6 +188,20 @@ gestiones anteriores y permite rellenar datos personales y de contacto sin
 copiar la asignación del período previo.
 La migración `20261209_jc_capitan_config_persistencia.sql` recrea la fila global
 de visibilidad si falta y usa upsert al guardar, para que los cambios persistan.
+La migración `20261210_jc_seguimiento_inscritos_staff.sql` agrega un responsable
+de seguimiento por inscripción y conserva la asignación al admitir
+preinscripciones con cama.
+La migración `20261210_jc_gestion_restaurar_configuracion_sin_id.sql` protege
+la restauración cuando alguna tabla, como `configuracion_sistema`, no tiene
+columna `id`.
+La migración `20261210_jc_gestion_restaurar_roster_antes_puntajes.sql` carga el
+roster de participantes de actividades antes de restaurar puntajes, partidos y
+eventos que validan ese roster.
+La migración `20261210_jc_cartas_archivo_omitir_restauracion.sql` evita que los
+triggers creen cartas duplicadas al recuperar los inscritos de un snapshot.
+La migración `20261210_jc_gestion_reconstruir_roster_desde_actividad.sql`
+recupera asignaciones faltantes desde `deporte_config.participantes` y las
+carga antes de restaurar puntajes y partidos.
 
 La migración `20261207_jc_cupos_camas.sql` debe ejecutarse después de las
 migraciones anteriores. Agrega el indicador de cama a las categorías, cupos por

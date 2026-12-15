@@ -74,6 +74,11 @@ migraciones base de JC2027, en este orden:
 10. `database/migrations/20261207_jc_fotos_inscritos.sql`
 11. `database/migrations/20261209_jc_passwords_unificadas.sql`
 12. `database/migrations/20261209_jc_capitan_config_persistencia.sql`
+13. `database/migrations/20261210_jc_seguimiento_inscritos_staff.sql`
+14. `database/migrations/20261210_jc_gestion_restaurar_configuracion_sin_id.sql`
+15. `database/migrations/20261210_jc_gestion_restaurar_roster_antes_puntajes.sql`
+16. `database/migrations/20261210_jc_cartas_archivo_omitir_restauracion.sql`
+17. `database/migrations/20261210_jc_gestion_reconstruir_roster_desde_actividad.sql`
 
 La migración central importa los administradores actuales como cuentas
 compartidas; una cuenta SuperAdmin (o, si no existe, la primera cuenta
@@ -84,6 +89,21 @@ en `escuela-discipulado/`.
 La migración `20261209_jc_capitan_config_persistencia.sql` restaura la fila
 global de configuración de campos visibles si falta y guarda los cambios
 mediante upsert.
+La migración `20261210_jc_seguimiento_inscritos_staff.sql` agrega el responsable
+de seguimiento de cada inscripción y conserva esa asignación al admitir
+preinscripciones con cama.
+La migración `20261210_jc_gestion_restaurar_configuracion_sin_id.sql` evita
+reiniciar una secuencia `id` en tablas que no tienen esa columna al abrir una
+gestión anterior.
+La migración `20261210_jc_gestion_restaurar_roster_antes_puntajes.sql` restaura
+los participantes de actividades antes de puntajes, partidos y eventos, cuyas
+validaciones dependen de esa lista.
+La migración `20261210_jc_cartas_archivo_omitir_restauracion.sql` evita que la
+restauración de inscritos duplique cartas que ya existen en el snapshot
+histórico.
+La migración `20261210_jc_gestion_reconstruir_roster_desde_actividad.sql`
+reconstruye asignaciones de participantes faltantes desde la configuración
+histórica de cada actividad antes de restaurar puntajes y partidos.
 
 Todas las plataformas usan usuario y contraseña. Los campamentistas y alumnos
 usan el C.I. como usuario y contraseña inicial; administradores y docentes usan

@@ -94,6 +94,8 @@ let listaAdminsGlobal = [];
 let listaRolesGlobal = [];
 let tiposInscripcionGlobal = [];
 let listaInscritosGlobal = [];
+let listaStaffGlobal = [];
+let errorListaStaffGlobal = null;
 let listaPagosGlobal = [];
 let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
@@ -1742,6 +1744,27 @@ async function cargarTodoElDashboard() {
         inscritos = resultado.data || [];
     }
     listaInscritosGlobal = inscritos;
+    errorListaStaffGlobal = null;
+    if (puedeVerDatosCompletos || necesitaListaBase) {
+        listaStaffGlobal = inscritos
+            .filter(inscrito => inscrito.es_staff)
+            .map(({ id, nombre_completo }) => ({ id, nombre_completo }));
+    } else if (tienePermisoAdmin('inscritosCrear') || tienePermisoAdmin('inscritosEditar')) {
+        const resultadoStaff = await db.from('inscritos')
+            .select('id, nombre_completo')
+            .eq('es_staff', true)
+            .order('nombre_completo');
+        if (resultadoStaff.error) {
+            console.error('Error cargando la lista de staff para seguimiento:', resultadoStaff.error);
+            listaStaffGlobal = [];
+            errorListaStaffGlobal = resultadoStaff.error.message;
+        } else {
+            listaStaffGlobal = resultadoStaff.data || [];
+        }
+    } else {
+        listaStaffGlobal = [];
+    }
+    actualizarOpcionesResponsableStaff();
 
     const puedeVerIngresos = esSuper || permisosAdmin.ingresosVer;
     const puedeVerMontosPagados = puedeVerIngresos || permisosAdmin.ingresosCrear || permisosAdmin.verFinanzas;
@@ -1885,6 +1908,45 @@ function claveColumnasInscritosPerfil() {
     return perfil ? `jc2027_columnas_inscritos_${perfil}` : null;
 }
 
+function actualizarOpcionesResponsableStaff() {
+    const responsables = [...listaStaffGlobal].sort((a, b) =>
+        (a.nombre_completo || '').localeCompare(b.nombre_completo || '')
+    );
+    const nombresPorId = new Map(responsables.map(staff => [String(staff.id), staff.nombre_completo]));
+    const selectoresResponsable = [
+        ['newResponsableStaff', false],
+        ['editInsResponsableStaff', false],
+        ['filtroResponsableInscrito', true]
+    ];
+
+    selectoresResponsable.forEach(([id, esFiltro]) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const valorActual = select.value;
+        const opciones = esFiltro
+            ? [new Option('Todos los responsables', ''), new Option('Sin asignar', '__sin_responsable__')]
+            : [new Option('Sin asignar', '')];
+        responsables.forEach(staff => {
+            opciones.push(new Option(staff.nombre_completo || 'Staff sin nombre', String(staff.id)));
+        });
+        if (valorActual && valorActual !== '__sin_responsable__' && !nombresPorId.has(valorActual)) {
+            opciones.push(new Option('Responsable no disponible', valorActual));
+        }
+        select.replaceChildren(...opciones);
+        select.value = valorActual;
+    });
+
+    const estado = errorListaStaffGlobal
+        ? `No se pudo cargar la lista de staff: ${errorListaStaffGlobal}`
+        : responsables.length
+            ? `${responsables.length} persona(s) de staff disponible(s).`
+            : 'No hay personas marcadas como STAFF para asignar.';
+    ['estadoResponsableStaffNuevo', 'estadoResponsableStaffEdicion'].forEach(id => {
+        const elemento = document.getElementById(id);
+        if (elemento) elemento.textContent = estado;
+    });
+}
+
 function cargarColumnasInscritosPerfil() {
     const clave = claveColumnasInscritosPerfil();
     if (!clave) return;
@@ -1954,7 +2016,16 @@ function renderizarTablaInscritos() {
         (document.getElementById('col_saldo').checked || campoOrden === 'saldo');
     const showPrecio = puedeVerSaldos && document.getElementById('col_precio').checked;
     const showEquipo = document.getElementById('col_equipo').checked;
+    const showResponsable = document.getElementById('col_responsable').checked;
     const busqueda = (document.getElementById('txtBuscarInscrito')?.value || '').toLowerCase().trim();
+    const filtroResponsable = document.getElementById('filtroResponsableInscrito')?.value || '';
+    const nombreStaffPorId = new Map(listaStaffGlobal.map(staff => [String(staff.id), staff.nombre_completo]));
+    const obtenerNombreResponsable = inscrito => {
+        const responsableId = inscrito.responsable_staff_id ? String(inscrito.responsable_staff_id) : '';
+        return responsableId
+            ? nombreStaffPorId.get(responsableId) || 'Responsable no disponible'
+            : 'Sin asignar';
+    };
 
     const abonadoPorInscrito = new Map();
     listaPagosSaldoGlobal.forEach(p => {
@@ -1971,12 +2042,18 @@ function renderizarTablaInscritos() {
     };
 
     let listaFiltrada = listaInscritosGlobal.filter(i => {
+        const responsableId = i.responsable_staff_id ? String(i.responsable_staff_id) : '';
+        if (filtroResponsable === '__sin_responsable__' && responsableId) return false;
+        if (filtroResponsable && filtroResponsable !== '__sin_responsable__' &&
+            responsableId !== filtroResponsable) return false;
         if (!busqueda) return true;
+        const nombreResponsable = obtenerNombreResponsable(i);
         return (i.nombre_completo || '').toLowerCase().includes(busqueda) ||
             (i.ci || '').toLowerCase().includes(busqueda) ||
             (i.celula || '').toLowerCase().includes(busqueda) ||
             (i.equipo || '').toLowerCase().includes(busqueda) ||
-            (i.genero || '').toLowerCase().includes(busqueda);
+            (i.genero || '').toLowerCase().includes(busqueda) ||
+            nombreResponsable.toLowerCase().includes(busqueda);
     });
 
     let listaOrdenada = [...listaFiltrada].sort((a, b) => {
@@ -1985,6 +2062,10 @@ function renderizarTablaInscritos() {
 
         let valA = a[campoOrden] || '';
         let valB = b[campoOrden] || '';
+        if (campoOrden === 'responsable_staff_id') {
+            valA = obtenerNombreResponsable(a);
+            valB = obtenerNombreResponsable(b);
+        }
         if (campoOrden === 'genero') {
             valA = a.genero || '';
             valB = b.genero || '';
@@ -2009,6 +2090,7 @@ function renderizarTablaInscritos() {
         ${showSaldo ? '<th class="p-2">Saldo</th>' : ''}
         ${showPrecio ? '<th class="p-2">Precio personalizado</th>' : ''}
         ${showEquipo ? '<th class="p-2">Equipo</th>' : ''}
+        ${showResponsable ? '<th class="p-2">Responsable / inscrito por</th>' : ''}
         ${showTel ? '<th class="p-2">Teléfono</th>' : ''}
         ${showCelula ? '<th class="p-2">Célula</th>' : ''}
         ${showTalla ? '<th class="p-2">Talla</th>' : ''}
@@ -2065,6 +2147,7 @@ function renderizarTablaInscritos() {
     ${showSaldo ? `<td class="p-2 font-bold ${saldoColor}">Bs ${saldoFormateado}</td>` : ''}
     ${showPrecio ? `<td class="p-2">${i.precio_personalizado !== null && i.precio_personalizado !== undefined ? `Bs ${escaparHtml(i.precio_personalizado)}` : '-'}</td>` : ''}
     ${showEquipo ? `<td class="p-2 font-bold text-indigo-700">${escaparHtml(i.equipo || 'Sin Asignar')}</td>` : ''}
+    ${showResponsable ? `<td class="p-2">${escaparHtml(obtenerNombreResponsable(i))}</td>` : ''}
     ${showTel ? `<td class="p-2">${escaparHtml(i.telefono || '-')}</td>` : ''}
     ${showCelula ? `<td class="p-2">${escaparHtml(i.celula || '-')}</td>` : ''}
     ${showTalla ? `<td class="p-2 font-bold">${escaparHtml(i.talla_polera || '-')}</td>` : ''}
@@ -2507,6 +2590,12 @@ async function abrirModalEditarCampamentista(id) {
     document.getElementById('editInsTel').value = i.telefono || '';
     asignarCelula('editInsCelula', 'editInsCelulaOtra', i.celula);
     document.getElementById('editInsEquipo').value = i.equipo || 'Sin Asignar';
+    const selectResponsable = document.getElementById('editInsResponsableStaff');
+    const responsableId = i.responsable_staff_id ? String(i.responsable_staff_id) : '';
+    if (responsableId && !Array.from(selectResponsable.options).some(opcion => opcion.value === responsableId)) {
+        selectResponsable.add(new Option('Responsable no disponible', responsableId));
+    }
+    selectResponsable.value = responsableId;
     document.getElementById('editInsTalla').value = i.talla_polera || '';
     const selectTipoInscripcion = document.getElementById('editInsTipoInscripcion');
     selectTipoInscripcion.value = i.tipo_inscripcion_id || '';
@@ -2618,6 +2707,7 @@ async function ejecutarAcciónProtegida() {
             telefono: document.getElementById('editInsTel').value,
             celula: obtenerCelula('editInsCelula', 'editInsCelulaOtra') || null,
             equipo: document.getElementById('editInsEquipo').value,
+            responsable_staff_id: document.getElementById('editInsResponsableStaff').value || null,
             talla_polera: document.getElementById('editInsTalla').value,
             tipo_inscripcion_id: document.getElementById('editInsTipoInscripcion').value || null,
             precio_personalizado: document.getElementById('editInsPrecioManual').value || null,
@@ -2786,6 +2876,7 @@ async function crearNuevoCampamentista(e) {
         telefono: document.getElementById('newTel').value.trim(),
         celula: celula || null,
         equipo: document.getElementById('newEquipo').value,
+        responsable_staff_id: document.getElementById('newResponsableStaff').value || null,
         talla_polera: document.getElementById('newTalla').value,
         tipo_inscripcion_id: categoriaId || null,
         precio_personalizado: document.getElementById('newPrecioManual').value || null,
