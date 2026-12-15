@@ -870,6 +870,20 @@
                                     </label>
                                     <p id="newPagoInicialDescripcion" class="mt-1 ml-7 text-xs text-gray-600">El comprobante quedará pendiente de revisión; no se sumará al saldo aprobado hasta que administración lo revise.</p>
                                     <div id="newPagoInicialCampos" class="hidden mt-4 grid grid-cols-1 gap-3 border-t border-indigo-100 pt-4 sm:grid-cols-2">
+                                        <div class="sm:col-span-2">
+                                            <button id="btnVerQrPagoInscripcion" type="button" aria-expanded="false" onclick="toggleQrPagoInscripcionAdmin()" class="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100">
+                                                <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                                                <span id="textoBtnVerQrPagoInscripcion">Ver QR para pagar</span>
+                                            </button>
+                                            <p id="estadoQrPagoInscripcion" class="mt-2 text-xs text-gray-600" role="status" aria-live="polite"></p>
+                                            <div id="panelQrPagoInscripcion" class="hidden mt-2 rounded-lg border border-gray-200 bg-white p-3">
+                                                <img id="imagenQrPagoInscripcion" alt="Código QR de pago del campamento" class="mx-auto max-h-80 max-w-full object-contain">
+                                                <div class="mt-2 flex flex-wrap gap-4">
+                                                    <a id="linkAbrirQrPagoInscripcion" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-indigo-700 underline">Abrir QR en otra pestaña</a>
+                                                    <a id="linkDescargarQrPagoInscripcion" href="#" download="QR_JC2027.png" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-indigo-700 underline">Descargar QR</a>
+                                                </div>
+                                            </div>
+                                        </div>
                                         <label for="newPagoInicialMonto" class="text-xs font-bold text-gray-700">Monto recibido (Bs) *
                                             <input id="newPagoInicialMonto" type="number" min="0.01" step="0.01" inputmode="decimal" class="mt-1 w-full rounded-lg border p-2.5 text-sm">
                                         </label>

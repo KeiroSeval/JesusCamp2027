@@ -611,7 +611,16 @@ function limpiarVistaPreviaFotoNuevaInscripcion() {
 
 function toggleFormulario(idContainer) {
     const container = document.getElementById(idContainer);
-    if (container) container.classList.toggle('hidden');
+    if (!container) return;
+    const seAbrira = container.classList.contains('hidden');
+    container.classList.toggle('hidden');
+    if (seAbrira && idContainer === 'formContenedorCampamentista') {
+        const select = document.getElementById('newResponsableStaff');
+        const responsableActual = String(adminSesion?.id || '');
+        if (Array.from(select.options).some(opcion => opcion.value === responsableActual)) {
+            select.value = responsableActual;
+        }
+    }
 }
 
 async function guardarQrSistema() {
@@ -2766,6 +2775,75 @@ async function ejecutarAcciónProtegida() {
     cargarTodoElDashboard();
 }
 
+let solicitudQrPagoInscripcionAdmin = 0;
+
+function limpiarQrPagoInscripcionAdmin() {
+    solicitudQrPagoInscripcionAdmin++;
+    document.getElementById('panelQrPagoInscripcion').classList.add('hidden');
+    document.getElementById('imagenQrPagoInscripcion').removeAttribute('src');
+    document.getElementById('linkAbrirQrPagoInscripcion').href = '#';
+    document.getElementById('linkDescargarQrPagoInscripcion').href = '#';
+    document.getElementById('estadoQrPagoInscripcion').textContent = '';
+    document.getElementById('textoBtnVerQrPagoInscripcion').textContent = 'Ver QR para pagar';
+    const boton = document.getElementById('btnVerQrPagoInscripcion');
+    boton.disabled = false;
+    boton.setAttribute('aria-expanded', 'false');
+}
+
+async function toggleQrPagoInscripcionAdmin() {
+    const panel = document.getElementById('panelQrPagoInscripcion');
+    const boton = document.getElementById('btnVerQrPagoInscripcion');
+    const estado = document.getElementById('estadoQrPagoInscripcion');
+    if (!panel.classList.contains('hidden')) {
+        solicitudQrPagoInscripcionAdmin++;
+        panel.classList.add('hidden');
+        document.getElementById('textoBtnVerQrPagoInscripcion').textContent = 'Ver QR para pagar';
+        boton.setAttribute('aria-expanded', 'false');
+        estado.textContent = '';
+        return;
+    }
+
+    const solicitud = ++solicitudQrPagoInscripcionAdmin;
+    boton.disabled = true;
+    estado.textContent = 'Cargando el QR de pago...';
+    try {
+        const { data, error } = await db.from('configuracion_sistema')
+            .select('valor')
+            .eq('clave', 'qr_pago_url')
+            .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (solicitud !== solicitudQrPagoInscripcionAdmin) return;
+
+        const qrUrl = data?.valor ? urlArchivoSegura(data.valor) : '';
+        if (!qrUrl) {
+            estado.textContent = 'No hay un QR de pago configurado. Consulta con administración.';
+            return;
+        }
+
+        const imagen = document.getElementById('imagenQrPagoInscripcion');
+        imagen.onerror = () => {
+            if (solicitud !== solicitudQrPagoInscripcionAdmin) return;
+            panel.classList.add('hidden');
+            document.getElementById('textoBtnVerQrPagoInscripcion').textContent = 'Ver QR para pagar';
+            boton.setAttribute('aria-expanded', 'false');
+            estado.textContent = 'No se pudo mostrar el QR de pago. Vuelve a intentarlo o consulta con administración.';
+        };
+        imagen.src = qrUrl;
+        document.getElementById('linkAbrirQrPagoInscripcion').href = qrUrl;
+        document.getElementById('linkDescargarQrPagoInscripcion').href = qrUrl;
+        panel.classList.remove('hidden');
+        document.getElementById('textoBtnVerQrPagoInscripcion').textContent = 'Ocultar QR';
+        boton.setAttribute('aria-expanded', 'true');
+        estado.textContent = 'Escanea este QR para realizar el pago y luego adjunta el comprobante.';
+    } catch (error) {
+        if (solicitud !== solicitudQrPagoInscripcionAdmin) return;
+        console.error('Error cargando QR durante inscripción:', error);
+        estado.textContent = `No se pudo cargar el QR de pago: ${error.message}`;
+    } finally {
+        if (solicitud === solicitudQrPagoInscripcionAdmin) boton.disabled = false;
+    }
+}
+
 function togglePagoInicialInscripcion(checkbox) {
     const campos = document.getElementById('newPagoInicialCampos');
     const monto = document.getElementById('newPagoInicialMonto');
@@ -2778,6 +2856,7 @@ function togglePagoInicialInscripcion(checkbox) {
         monto.value = '';
         comprobante.value = '';
         document.getElementById('newPagoInicialObs').value = '';
+        limpiarQrPagoInscripcionAdmin();
     }
 }
 
