@@ -3314,6 +3314,38 @@ async function crearNuevoCampamentista(e) {
     }
 }
 
+function renderizarListaAdministradores() {
+    const tbodyA = document.getElementById('tblListaAdmins');
+    if (!tbodyA) return;
+
+    tbodyA.innerHTML = '';
+    listaAdminsGlobal.forEach(a => {
+        const fotoUrl = urlArchivoSegura(a.foto_perfil_url);
+        const foto = fotoUrl
+            ? `<img src="${escaparHtml(fotoUrl)}" alt="Foto de ${escaparHtml(a.nombre)}" class="h-9 w-9 rounded-full object-cover border border-gray-200">`
+            : '<span class="h-9 w-9 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center"><i class="fa-solid fa-user"></i></span>';
+        tbodyA.innerHTML += `
+      <tr>
+        <td class="p-2">${foto}</td>
+        <td class="p-2 font-semibold">${escaparHtml(a.nombre)}</td>
+        <td class="p-2 font-mono text-gray-500">${escaparHtml(a.usuario)}</td>
+        <td class="p-2 font-bold text-emerald-700">${escaparHtml(a.telefono || '-')}</td>
+        <td class="p-2 font-bold text-indigo-700">${escaparHtml(a.roles?.nombre || 'SuperAdmin')}</td>
+        <td class="p-2 text-center flex justify-center gap-1">
+          <button onclick="seleccionarFotoAdminLista(decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 rounded-lg border border-indigo-200" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil de ${escaparHtml(a.nombre)}">
+            <i class="fa-solid fa-camera text-xs"></i>
+          </button>
+          <button onclick="abrirModalEditarAdmin(decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300" title="Editar Admin / Contraseña">
+            <i class="fa-solid fa-pencil text-xs"></i>
+          </button>
+          <button onclick="solicitarSeguridad('borrarAdmin', decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200" title="Eliminar">
+            <i class="fa-solid fa-trash text-xs"></i>
+          </button>
+        </td>
+      </tr>`;
+    });
+}
+
 async function cargarRolesYAdmins() {
     const { data: roles } = await db.from('roles').select('*');
     listaRolesGlobal = roles || [];
@@ -3326,33 +3358,12 @@ async function cargarRolesYAdmins() {
 
     if (tienePermisoAdmin('usuarios')) {
         const { data: admins } = await db.from('administradores')
-            .select('id, nombre, usuario, telefono, rol_id, roles(*)');
+            .select('id, nombre, usuario, telefono, rol_id, foto_perfil_url, roles(*)');
         listaAdminsGlobal = admins || [];
     } else {
         listaAdminsGlobal = [];
     }
-
-    const tbodyA = document.getElementById('tblListaAdmins');
-    if (tbodyA) {
-        tbodyA.innerHTML = '';
-        listaAdminsGlobal.forEach(a => {
-            tbodyA.innerHTML += `
-      <tr>
-        <td class="p-2 font-semibold">${escaparHtml(a.nombre)}</td>
-        <td class="p-2 font-mono text-gray-500">${escaparHtml(a.usuario)}</td>
-        <td class="p-2 font-bold text-emerald-700">${escaparHtml(a.telefono || '-')}</td>
-        <td class="p-2 font-bold text-indigo-700">${escaparHtml(a.roles?.nombre || 'SuperAdmin')}</td>
-        <td class="p-2 text-center flex justify-center gap-1">
-          <button onclick="abrirModalEditarAdmin(decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-yellow-100 hover:bg-yellow-200 text-yellow-900 p-1.5 rounded-lg border border-yellow-300" title="Editar Admin / Contraseña">
-            <i class="fa-solid fa-pencil text-xs"></i>
-          </button>
-          <button onclick="solicitarSeguridad('borrarAdmin', decodeURIComponent('${argumentoSeguroJs(a.id)}'))" class="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg border border-red-200" title="Eliminar">
-            <i class="fa-solid fa-trash text-xs"></i>
-          </button>
-        </td>
-      </tr>`;
-        });
-    }
+    renderizarListaAdministradores();
 
     const tbodyR = document.getElementById('tblListaRolesExistentes');
     if (tbodyR) {

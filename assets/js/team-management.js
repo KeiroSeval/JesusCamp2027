@@ -1698,6 +1698,71 @@ async function subirFotoPerfilAdmin() {
     }
 }
 
+let adminFotoListaId = null;
+
+function seleccionarFotoAdminLista(id) {
+    if (!tienePermisoAdmin('usuarios')) {
+        mostrarEstadoGestion('estadoFotoAdminLista', 'No tienes permiso para administrar usuarios.', true);
+        return;
+    }
+    if (!listaAdminsGlobal?.some(admin => String(admin.id) === String(id))) {
+        mostrarEstadoGestion('estadoFotoAdminLista', 'No se encontró el administrador seleccionado.', true);
+        return;
+    }
+    const input = document.getElementById('archivoFotoAdminLista');
+    if (!input) {
+        mostrarEstadoGestion('estadoFotoAdminLista', 'No se encontró el selector de fotos.', true);
+        return;
+    }
+    adminFotoListaId = String(id);
+    input.value = '';
+    input.click();
+}
+
+async function subirFotoAdminLista() {
+    const id = adminFotoListaId;
+    adminFotoListaId = null;
+    if (!id) return;
+
+    const administrador = listaAdminsGlobal?.find(admin => String(admin.id) === id);
+    if (!administrador) {
+        mostrarEstadoGestion('estadoFotoAdminLista', 'No se encontró el administrador seleccionado.', true);
+        return;
+    }
+
+    let foto;
+    try {
+        foto = await subirFotoArchivo('archivoFotoAdminLista', 'estadoFotoAdminLista',
+            `administradores/${id}`, async url => {
+                const { data, error } = await db.from('administradores')
+                    .update({ foto_perfil_url: url })
+                    .eq('id', id)
+                    .select('id')
+                    .maybeSingle();
+                if (error) {
+                    console.error('Error guardando foto de administrador:', error);
+                    mostrarEstadoGestion('estadoFotoAdminLista', error.message, true);
+                    return false;
+                }
+                if (!data?.id) {
+                    mostrarEstadoGestion('estadoFotoAdminLista', 'No se encontró el administrador actualizado.', true);
+                    return false;
+                }
+                administrador.foto_perfil_url = url;
+                if (String(adminSesion?.id) === id) adminSesion.foto_perfil_url = url;
+                return true;
+            });
+    } catch (error) {
+        console.error('Error actualizando foto de administrador:', error);
+        mostrarEstadoGestion('estadoFotoAdminLista', `No se pudo actualizar la foto: ${error.message}`, true);
+        return;
+    }
+
+    if (foto) renderizarListaAdministradores();
+}
+
+document.getElementById('archivoFotoAdminLista')?.addEventListener('change', subirFotoAdminLista);
+
 async function subirFotoInscritoAdmin() {
     const id = document.getElementById('editInsId')?.value;
     if (!id) {

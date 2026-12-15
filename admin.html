@@ -1304,6 +1304,7 @@
                             <table class="w-full text-left text-xs text-gray-600">
                                 <thead class="bg-gray-50 text-gray-400 uppercase font-semibold">
                                     <tr>
+                                        <th class="p-2">Foto</th>
                                         <th class="p-2">Nombre</th>
                                         <th class="p-2">Usuario</th>
                                         <th class="p-2">Celular / WhatsApp</th>
@@ -1314,6 +1315,8 @@
                                 <tbody id="tblListaAdmins" class="divide-y divide-gray-100"></tbody>
                             </table>
                             </div>
+                            <input id="archivoFotoAdminLista" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                            <p id="estadoFotoAdminLista" class="px-3 pb-2 text-xs" role="status" aria-live="polite"></p>
                         </details>
                     </div>
                 </div>
