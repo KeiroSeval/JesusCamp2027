@@ -2136,6 +2136,7 @@ function renderizarTablaInscritos() {
             minimumFractionDigits: 0,
             maximumFractionDigits: 2
         });
+        const enlaceWhatsapp = enlaceWhatsAppEquipo(i.telefono);
 
         tbodyIns.innerHTML += `
   <tr>
@@ -2164,6 +2165,9 @@ function renderizarTablaInscritos() {
     ${showCartaDocumento ? `<td class="p-2">${urlArchivoSegura(i.carta_compromiso_url) ? `<a href="${escaparHtml(urlArchivoSegura(i.carta_compromiso_url))}" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-700 underline">Ver carta</a>` : '-'}</td>` : ''}
     ${showFechaRegistro ? `<td class="p-2">${escaparHtml(formatearFechaDDMMYYYY(i.created_at))}</td>` : ''}
     <td class="p-2 text-center">
+      ${enlaceWhatsapp ? `<a href="${enlaceWhatsapp}" target="_blank" rel="noopener noreferrer" class="mr-1 inline-flex rounded-lg border border-green-300 bg-green-50 p-1.5 text-green-800 transition hover:bg-green-100" title="Contactar por WhatsApp a ${escaparHtml(i.nombre_completo)}" aria-label="Contactar por WhatsApp a ${escaparHtml(i.nombre_completo)}">
+        <i class="fa-brands fa-whatsapp text-xs" aria-hidden="true"></i>
+      </a>` : ''}
       <button type="button" onclick="verInscrito(decodeURIComponent('${argumentoSeguroJs(i.id)}'))" class="mr-1 rounded-lg border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-800 transition hover:bg-indigo-100" title="Ver datos y foto de ${escaparHtml(i.nombre_completo)}" aria-label="Ver datos y foto de ${escaparHtml(i.nombre_completo)}">
         <i class="fa-solid fa-eye text-xs"></i>
       </button>
