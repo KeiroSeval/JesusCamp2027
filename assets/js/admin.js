@@ -94,8 +94,8 @@ let listaAdminsGlobal = [];
 let listaRolesGlobal = [];
 let tiposInscripcionGlobal = [];
 let listaInscritosGlobal = [];
-let listaStaffGlobal = [];
-let errorListaStaffGlobal = null;
+let listaResponsablesAdminGlobal = [];
+let errorListaResponsablesAdmin = null;
 let listaPagosGlobal = [];
 let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
@@ -1746,27 +1746,26 @@ async function cargarTodoElDashboard() {
         inscritos = resultado.data || [];
     }
     listaInscritosGlobal = inscritos;
-    errorListaStaffGlobal = null;
-    if (puedeVerDatosCompletos || necesitaListaBase) {
-        listaStaffGlobal = inscritos
-            .filter(inscrito => inscrito.es_staff)
-            .map(({ id, nombre_completo }) => ({ id, nombre_completo }));
-    } else if (tienePermisoAdmin('inscritosCrear') || tienePermisoAdmin('inscritosEditar')) {
-        const resultadoStaff = await db.from('inscritos')
-            .select('id, nombre_completo')
-            .eq('es_staff', true)
-            .order('nombre_completo');
-        if (resultadoStaff.error) {
-            console.error('Error cargando la lista de staff para seguimiento:', resultadoStaff.error);
-            listaStaffGlobal = [];
-            errorListaStaffGlobal = resultadoStaff.error.message;
+    listaResponsablesAdminGlobal = [];
+    errorListaResponsablesAdmin = null;
+    if (esSuper || permisosAdmin.inscritosVer || permisosAdmin.inscritosCrear || permisosAdmin.inscritosEditar) {
+        const { data: responsables, error: errorResponsables } = await db.rpc(
+            'jc_inscritos_responsables_admin_listar',
+            {
+                p_admin_id: String(adminSesion?.id || ''),
+                p_password_hash: adminHashSesion
+            }
+        );
+        if (errorResponsables) {
+            console.error('Error cargando usuarios administrativos para seguimiento:', errorResponsables);
+            errorListaResponsablesAdmin = errorResponsables.message;
+        } else if (!Array.isArray(responsables)) {
+            errorListaResponsablesAdmin = 'La base de datos devolvió una lista inválida.';
         } else {
-            listaStaffGlobal = resultadoStaff.data || [];
+            listaResponsablesAdminGlobal = responsables;
         }
-    } else {
-        listaStaffGlobal = [];
     }
-    actualizarOpcionesResponsableStaff();
+    actualizarOpcionesResponsableAdmin();
 
     const puedeVerIngresos = esSuper || permisosAdmin.ingresosVer;
     const puedeVerMontosPagados = puedeVerIngresos || permisosAdmin.ingresosCrear || permisosAdmin.verFinanzas;
@@ -1910,11 +1909,11 @@ function claveColumnasInscritosPerfil() {
     return perfil ? `jc2027_columnas_inscritos_${perfil}` : null;
 }
 
-function actualizarOpcionesResponsableStaff() {
-    const responsables = [...listaStaffGlobal].sort((a, b) =>
-        (a.nombre_completo || '').localeCompare(b.nombre_completo || '')
+function actualizarOpcionesResponsableAdmin() {
+    const responsables = [...listaResponsablesAdminGlobal].sort((a, b) =>
+        (a.nombre || '').localeCompare(b.nombre || '')
     );
-    const nombresPorId = new Map(responsables.map(staff => [String(staff.id), staff.nombre_completo]));
+    const nombresPorId = new Map(responsables.map(admin => [String(admin.id), admin.nombre]));
     const selectoresResponsable = [
         ['newResponsableStaff', false],
         ['editInsResponsableStaff', false],
@@ -1928,21 +1927,21 @@ function actualizarOpcionesResponsableStaff() {
         const opciones = esFiltro
             ? [new Option('Todos los responsables', ''), new Option('Sin asignar', '__sin_responsable__')]
             : [new Option('Sin asignar', '')];
-        responsables.forEach(staff => {
-            opciones.push(new Option(staff.nombre_completo || 'Staff sin nombre', String(staff.id)));
+        responsables.forEach(admin => {
+            opciones.push(new Option(admin.nombre || 'Administrador sin nombre', String(admin.id)));
         });
         if (valorActual && valorActual !== '__sin_responsable__' && !nombresPorId.has(valorActual)) {
-            opciones.push(new Option('Responsable no disponible', valorActual));
+            opciones.push(new Option('Usuario administrativo no disponible', valorActual));
         }
         select.replaceChildren(...opciones);
         select.value = valorActual;
     });
 
-    const estado = errorListaStaffGlobal
-        ? `No se pudo cargar la lista de staff: ${errorListaStaffGlobal}`
+    const estado = errorListaResponsablesAdmin
+        ? `No se pudo cargar la lista de usuarios administrativos: ${errorListaResponsablesAdmin}`
         : responsables.length
-            ? `${responsables.length} persona(s) de staff disponible(s).`
-            : 'No hay personas marcadas como STAFF para asignar.';
+            ? `${responsables.length} usuario(s) administrativo(s) disponible(s).`
+            : 'No hay usuarios administrativos disponibles para asignar.';
     ['estadoResponsableStaffNuevo', 'estadoResponsableStaffEdicion'].forEach(id => {
         const elemento = document.getElementById(id);
         if (elemento) elemento.textContent = estado;
@@ -2021,11 +2020,11 @@ function renderizarTablaInscritos() {
     const showResponsable = document.getElementById('col_responsable').checked;
     const busqueda = (document.getElementById('txtBuscarInscrito')?.value || '').toLowerCase().trim();
     const filtroResponsable = document.getElementById('filtroResponsableInscrito')?.value || '';
-    const nombreStaffPorId = new Map(listaStaffGlobal.map(staff => [String(staff.id), staff.nombre_completo]));
+    const nombreAdminPorId = new Map(listaResponsablesAdminGlobal.map(admin => [String(admin.id), admin.nombre]));
     const obtenerNombreResponsable = inscrito => {
         const responsableId = inscrito.responsable_staff_id ? String(inscrito.responsable_staff_id) : '';
         return responsableId
-            ? nombreStaffPorId.get(responsableId) || 'Responsable no disponible'
+            ? nombreAdminPorId.get(responsableId) || 'Usuario administrativo no disponible'
             : 'Sin asignar';
     };
 
@@ -2599,7 +2598,7 @@ async function abrirModalEditarCampamentista(id) {
     const selectResponsable = document.getElementById('editInsResponsableStaff');
     const responsableId = i.responsable_staff_id ? String(i.responsable_staff_id) : '';
     if (responsableId && !Array.from(selectResponsable.options).some(opcion => opcion.value === responsableId)) {
-        selectResponsable.add(new Option('Responsable no disponible', responsableId));
+        selectResponsable.add(new Option('Usuario administrativo no disponible', responsableId));
     }
     selectResponsable.value = responsableId;
     document.getElementById('editInsTalla').value = i.talla_polera || '';

@@ -506,7 +506,7 @@
                                         class="pl-8 pr-3 py-1.5 border border-gray-300 rounded-xl text-xs w-full outline-none focus:ring-2 focus:ring-green-600">
                                 </div>
                                 <select id="filtroResponsableInscrito" onchange="renderizarTablaInscritos()"
-                                    aria-label="Filtrar inscritos por responsable de seguimiento"
+                                    aria-label="Filtrar inscritos por usuario administrativo responsable"
                                     class="min-w-0 flex-1 md:w-56 rounded-xl border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700">
                                     <option value="">Todos los responsables</option>
                                     <option value="__sin_responsable__">Sin asignar</option>
@@ -546,7 +546,7 @@
                                         <option value="genero">Género</option>
                                         <option value="fecha_nacimiento">Fecha de nacimiento</option>
                                         <option value="equipo">Equipo</option>
-                                        <option value="responsable_staff_id">Responsable de seguimiento</option>
+                                        <option value="responsable_staff_id">Responsable administrativo de seguimiento</option>
                                         <option value="tipo_inscripcion">Tipo de Inscripción</option>
                                         <option value="talla_polera">Talla de Polera</option>
                                         <option value="estado_carta">Estado de Carta</option>
@@ -588,7 +588,7 @@
                                     Equipo</label>
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_responsable"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
-                                    Responsable / inscrito por</label>
+                                    Usuario administrativo responsable / inscrito por</label>
                                 <label class="flex items-center gap-1"><input type="checkbox" id="col_tel"
                                         data-columna-inscritos checked onchange="actualizarColumnasInscritos()">
                                     Teléfono</label>
@@ -774,7 +774,7 @@
                                             </select>
                                         </div>
                                         <div>
-                                            <label for="newResponsableStaff" class="text-xs font-bold text-gray-600">Inscrito por / responsable de seguimiento</label>
+                                            <label for="newResponsableStaff" class="text-xs font-bold text-gray-600">Inscrito por / responsable administrativo de seguimiento</label>
                                             <select id="newResponsableStaff"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                                                 <option value="">Sin asignar</option>
@@ -2411,7 +2411,7 @@
                             </select>
                         </div>
                         <div>
-                            <label for="editInsResponsableStaff" class="text-xs font-bold text-gray-600">Inscrito por / responsable de seguimiento</label>
+                            <label for="editInsResponsableStaff" class="text-xs font-bold text-gray-600">Inscrito por / responsable administrativo de seguimiento</label>
                             <select id="editInsResponsableStaff" class="w-full p-2 border rounded-xl text-xs bg-white">
                                 <option value="">Sin asignar</option>
                             </select>
