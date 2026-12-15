@@ -8,6 +8,7 @@ let cuentaGlobalActual = null;
 let hashContrasenaGlobal = null;
 let pendientePrimerIngreso = false;
 let solicitudValidacionCupoCamaPortal = 0;
+let configuracionCamposInscripcionPortal = crearConfiguracionCamposInscripcionPredeterminada();
 const CELULAS_PREDEFINIDAS = [
     'Alfa y Omega', 'Armadura de Dios', 'Beth Shalom', 'Ejercito de Dios', 'Gaditas',
     'Generación de Fuego', 'Getsemaní', 'Hijas del Rey', 'Talita Cumi', 'Segadores', 'Ninguna'
@@ -111,22 +112,102 @@ function calcularEdad(fechaISO) {
 function actualizarVistaFechaNacimiento() {
     const rawVal = document.getElementById('usrFechaNac').value.trim();
     const edadInput = document.getElementById('usrEdadText');
-    const secMenor = document.getElementById('secMenorEdad');
     const fechaISO = convertirFechaNacimientoISO(rawVal);
 
     if (!rawVal) {
         edadInput.value = '';
+        actualizarVisibilidadTutorPortal();
         return;
     }
     if (!fechaISO) {
         edadInput.value = 'Usa dd/mm/yyyy';
+        actualizarVisibilidadTutorPortal();
         return;
     }
 
     const edad = calcularEdad(fechaISO);
     edadInput.value = `${edad} años`;
-    if (edad < 18) secMenor.classList.remove('hidden');
-    else secMenor.classList.add('hidden');
+    actualizarVisibilidadTutorPortal(edad < 18);
+}
+
+async function cargarConfiguracionCamposInscripcionPortal() {
+    const { data, error } = await db.from('configuracion_sistema')
+        .select('valor')
+        .eq('clave', CLAVE_CONFIG_CAMPOS_INSCRIPCION)
+        .maybeSingle();
+    if (error) throw new Error(error.message);
+    configuracionCamposInscripcionPortal = normalizarConfiguracionCamposInscripcion(data?.valor ?? null);
+}
+
+function aplicarConfiguracionCamposPortal() {
+    for (const campo of CAMPOS_CONFIGURABLES_INSCRIPCION) {
+        const superficie = campo.portal;
+        const config = obtenerConfiguracionCampoInscripcion(
+            configuracionCamposInscripcionPortal,
+            campo.key,
+            'portal'
+        );
+        const wrapper = document.getElementById(superficie.wrapper);
+        const input = superficie.input ? document.getElementById(superficie.input) : null;
+        if (wrapper) wrapper.classList.toggle('hidden', !config.visible);
+        if (input) {
+            const obligatorio = config.visible && config.required;
+            input.required = obligatorio && campo.key !== 'foto_perfil_url';
+            const label = document.querySelector(`label[for="${superficie.input}"]`);
+            actualizarIndicadorCampoObligatorioPortal(label, obligatorio);
+        }
+    }
+
+    const fechaVisible = obtenerConfiguracionCampoInscripcion(
+        configuracionCamposInscripcionPortal,
+        'fecha_nacimiento',
+        'portal'
+    ).visible;
+    document.getElementById('portalCampoEdad').classList.toggle('hidden', !fechaVisible);
+    const configFoto = obtenerConfiguracionCampoInscripcion(
+        configuracionCamposInscripcionPortal,
+        'foto_perfil_url',
+        'portal'
+    );
+    actualizarIndicadorCampoObligatorioPortal(
+        document.getElementById('tituloFotoPerfil'),
+        configFoto.visible && configFoto.required
+    );
+    actualizarVisibilidadTutorPortal();
+}
+
+function actualizarIndicadorCampoObligatorioPortal(label, obligatorio) {
+    if (!label) return;
+    let indicador = label.querySelector('[data-indicador-obligatorio]');
+    if (obligatorio && !indicador) {
+        indicador = document.createElement('span');
+        indicador.dataset.indicadorObligatorio = 'true';
+        indicador.textContent = ' *';
+        label.append(indicador);
+    } else if (!obligatorio && indicador) {
+        indicador.remove();
+    }
+}
+
+function actualizarVisibilidadTutorPortal(esMenorCalculado) {
+    const configNombre = obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionPortal, 'tutor_nombre', 'portal');
+    const configTelefono = obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionPortal, 'tutor_telefono', 'portal');
+    const esMenor = esMenorCalculado ?? !!usuarioActual?.es_menor;
+    for (const [config, id] of [
+        [configNombre, 'usrTutorNombre'],
+        [configTelefono, 'usrTutorTel']
+    ]) {
+        const input = document.getElementById(id);
+        input.required = esMenor && config.visible && config.required;
+        actualizarIndicadorCampoObligatorioPortal(
+            document.querySelector(`label[for="${id}"]`),
+            input.required
+        );
+    }
+    document.getElementById('secMenorEdad').classList.toggle(
+        'hidden',
+        !esMenor || (!configNombre.visible && !configTelefono.visible)
+    );
 }
 
 async function optimizarYComprimirImagen(archivo, maxDimension = 1600, calidad = 0.8) {
@@ -571,6 +652,14 @@ async function completarIngresoCampamentista(ciInput, mensaje) {
     mensaje.classList.add('hidden');
     document.getElementById('btnTabCapitan').classList.toggle('hidden', !accesoCapitan);
     usuarioActual = inscrito;
+    try {
+        await cargarConfiguracionCamposInscripcionPortal();
+    } catch (error) {
+        console.error('Error cargando configuración de campos de inscripción del portal:', error);
+        mensaje.textContent = `No se pudo cargar la configuración de inscripción: ${error.message}`;
+        mensaje.classList.remove('hidden');
+        return;
+    }
     await cargarPerfil();
     await cargarCronogramaPublico();
     if (accesoCapitan) {
@@ -591,6 +680,7 @@ async function cargarPerfil() {
     document.getElementById('btnNavAdmin').classList.add('hidden');
     document.getElementById('btnNavInicio').classList.remove('hidden');
 
+    aplicarConfiguracionCamposPortal();
     document.getElementById('usrNombre').value = usuarioActual.nombre_completo || '';
     const fotoPerfil = document.getElementById('fotoPerfilCampamentista');
     fotoPerfil.src = urlArchivoSegura(usuarioActual.foto_perfil_url) || '';
@@ -819,17 +909,22 @@ async function cargarPerfil() {
         }
     }
 
-    const datosFaltantes = [];
-    if (!usuarioActual.foto_perfil_url) datosFaltantes.push('foto de perfil');
-    if (!String(usuarioActual.telefono || '').trim()) datosFaltantes.push('teléfono');
-    if (!usuarioActual.fecha_nacimiento) datosFaltantes.push('fecha de nacimiento');
-    if (!String(usuarioActual.talla_polera || '').trim()) datosFaltantes.push('talla de polera');
-    if (!String(usuarioActual.contacto_emergencia || '').trim()) datosFaltantes.push('contacto de emergencia');
-    if (typeof usuarioActual.sabe_nadar !== 'boolean') datosFaltantes.push('respuesta sobre natación');
-    if (usuarioActual.es_menor) {
-        if (!String(usuarioActual.tutor_nombre || '').trim()) datosFaltantes.push('nombre del tutor');
-        if (!String(usuarioActual.tutor_telefono || '').trim()) datosFaltantes.push('teléfono del tutor');
-    }
+    const datosFaltantes = CAMPOS_CONFIGURABLES_INSCRIPCION
+        .filter(campo => {
+            const config = obtenerConfiguracionCampoInscripcion(
+                configuracionCamposInscripcionPortal,
+                campo.key,
+                'portal'
+            );
+            if (!config.visible || !config.required) return false;
+            if (['tutor_nombre', 'tutor_telefono'].includes(campo.key) && !usuarioActual.es_menor) return false;
+            const valor = campo.key === 'foto_perfil_url'
+                ? usuarioActual.foto_perfil_url
+                : usuarioActual[campo.key];
+            if (campo.key === 'sabe_nadar') return typeof valor !== 'boolean';
+            return !String(valor || '').trim();
+        })
+        .map(campo => campo.label.toLocaleLowerCase('es'));
     if (datosFaltantes.length) {
         agregarAdvertencia(
             'Faltan datos personales obligatorios',
@@ -1042,7 +1137,12 @@ function habilitarEdicion() {
 
 async function solicitarCambioDatos() {
     const tipoInscripcionVal = document.getElementById('usrTipoInscripcion').value;
-    if (!await validarCupoCamaPortal()) return;
+    const tipoConfig = obtenerConfiguracionCampoInscripcion(
+        configuracionCamposInscripcionPortal,
+        'tipo_inscripcion_id',
+        'portal'
+    );
+    if (tipoConfig.visible && !await validarCupoCamaPortal()) return;
     const fechaNacEntrada = document.getElementById('usrFechaNac').value.trim();
     const fechaNacimientoISO = convertirFechaNacimientoISO(fechaNacEntrada);
     if (fechaNacEntrada && !fechaNacimientoISO) {
@@ -1050,16 +1150,43 @@ async function solicitarCambioDatos() {
         return;
     }
     const celula = obtenerCelula('usrCelula', 'usrCelulaOtra');
-    if (document.getElementById('usrCelula').value === 'Otra' && !celula) {
+    const esMenorVal = fechaNacimientoISO
+        ? calcularEdad(fechaNacimientoISO) < 18
+        : !!usuarioActual.es_menor;
+    for (const campo of CAMPOS_CONFIGURABLES_INSCRIPCION) {
+        const configuracion = obtenerConfiguracionCampoInscripcion(
+            configuracionCamposInscripcionPortal,
+            campo.key,
+            'portal'
+        );
+        if (!configuracion.visible || !configuracion.required || campo.key === 'foto_perfil_url') continue;
+        if (['tutor_nombre', 'tutor_telefono'].includes(campo.key) && !esMenorVal) continue;
+        const valor = campo.key === 'fecha_nacimiento'
+            ? fechaNacimientoISO
+            : campo.key === 'celula'
+                ? celula
+                : campo.key === 'sabe_nadar'
+                    ? document.getElementById('usrSabeNadar').value
+                    : document.getElementById(CAMPOS_CONFIGURABLES_INSCRIPCION.find(item => item.key === campo.key).portal.input).value.trim();
+        const estaCompleto = campo.key === 'sabe_nadar'
+            ? valor === 'true' || valor === 'false'
+            : !!valor;
+        if (!estaCompleto) {
+            alert(`Completa el campo obligatorio: ${campo.label}.`);
+            document.getElementById(campo.portal.input)?.focus();
+            return;
+        }
+    }
+    if (
+        obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionPortal, 'celula', 'portal').visible &&
+        obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionPortal, 'celula', 'portal').required &&
+        document.getElementById('usrCelula').value === 'Otra' &&
+        !celula
+    ) {
         alert('Escribe el nombre de la célula seleccionada como "Otra".');
         return;
     }
     const sabeNadarVal = document.getElementById('usrSabeNadar').value;
-    if (sabeNadarVal !== 'true' && sabeNadarVal !== 'false') {
-        alert('Indica si sabes nadar.');
-        document.getElementById('usrSabeNadar').focus();
-        return;
-    }
 
     const datos = {
         inscrito_id: usuarioActual.id,
@@ -1077,6 +1204,17 @@ async function solicitarCambioDatos() {
         tutor_nombre: document.getElementById('usrTutorNombre').value.trim() || null,
         tutor_telefono: document.getElementById('usrTutorTel').value.trim() || null
     };
+
+    if (!sabeNadarVal) delete datos.sabe_nadar;
+    for (const campo of CAMPOS_CONFIGURABLES_INSCRIPCION) {
+        if (!obtenerConfiguracionCampoInscripcion(
+            configuracionCamposInscripcionPortal,
+            campo.key,
+            'portal'
+        ).visible) {
+            delete datos[campo.key];
+        }
+    }
 
     const camposEditables = Object.keys(datos).filter(campo => campo !== 'inscrito_id');
     const hayCambios = camposEditables.some(campo => {
@@ -1196,11 +1334,24 @@ async function subirComprobante() {
 }
 
 async function abrirModalAyuda() {
-    const { data: admins } = await db.from('administradores').select('nombre, telefono, roles(nombre)');
     const cont = document.getElementById('listaAdminsAyuda');
+    cont.innerHTML = '<p class="text-xs text-gray-500">Cargando encargados…</p>';
+    document.getElementById('modalAyudaConsultas').classList.remove('hidden');
+    const { data: admins, error } = await db.from('administradores')
+        .select('nombre, telefono, foto_perfil_url');
+    if (error) {
+        console.error('Error cargando encargados de atención:', error);
+        cont.innerHTML = '<p class="text-xs text-red-600" role="alert">No se pudieron cargar los encargados. Inténtalo nuevamente.</p>';
+        return;
+    }
+    if (!admins?.length) {
+        cont.innerHTML = '<p class="text-xs text-gray-500">No hay encargados disponibles.</p>';
+        return;
+    }
+
     cont.innerHTML = '';
 
-    (admins || []).forEach(a => {
+    admins.forEach(a => {
         let telClean = (a.telefono || '').replace(/\D/g, '');
         let btnWp = telClean
             ? `<a href="https://wa.me/${telClean}" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center justify-center gap-1.5 bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 text-white font-bold text-xs px-3 py-2 rounded-lg shadow-sm transition whitespace-nowrap">
@@ -1208,19 +1359,62 @@ async function abrirModalAyuda() {
                </a>`
             : `<span class="text-[10px] text-gray-400 font-semibold italic">Sin número</span>`;
 
+        const foto = urlArchivoSegura(a.foto_perfil_url);
         cont.innerHTML += `
             <div class="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                    ${foto
+                        ? `<button type="button" data-foto-encargado="${escaparHtml(foto)}" data-nombre-encargado="${escaparHtml(a.nombre)}" aria-label="Ampliar foto de ${escaparHtml(a.nombre)}" class="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2"><img src="${escaparHtml(foto)}" alt="" loading="lazy" class="h-11 w-11 rounded-full border border-white object-cover shadow-sm"></button>`
+                        : '<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-500"><i class="fa-solid fa-user" aria-hidden="true"></i></span>'}
                 <div class="min-w-0">
                     <h5 class="font-bold text-sm leading-snug text-indigo-950 break-words">${escaparHtml(a.nombre)}</h5>
-                    <span class="text-[9px] text-indigo-600 font-semibold uppercase">${escaparHtml(a.roles?.nombre || 'Encargado de Campamento')}</span>
+                    <span class="text-[9px] text-indigo-600 font-semibold uppercase">STAFF</span>
+                </div>
                 </div>
                 ${btnWp}
             </div>
         `;
     });
-
-    document.getElementById('modalAyudaConsultas').classList.remove('hidden');
 }
+
+function ampliarFotoEncargado(foto, nombre) {
+    const url = urlArchivoSegura(foto);
+    if (!url) return;
+    const imagen = document.getElementById('imagenFotoEncargadoAmpliada');
+    imagen.src = url;
+    imagen.alt = `Foto ampliada de ${nombre}`;
+    document.getElementById('modalFotoEncargado').showModal();
+}
+
+function cerrarFotoEncargado() {
+    document.getElementById('modalFotoEncargado').close();
+}
+
+document.getElementById('listaAdminsAyuda').addEventListener('click', event => {
+    const boton = event.target.closest('[data-foto-encargado]');
+    if (boton) ampliarFotoEncargado(boton.dataset.fotoEncargado, boton.dataset.nombreEncargado);
+});
+
+document.getElementById('modalFotoEncargado').addEventListener('close', () => {
+    document.getElementById('imagenFotoEncargadoAmpliada').src = '';
+});
+
+document.getElementById('modalFotoEncargado').addEventListener('cancel', event => {
+    event.preventDefault();
+    cerrarFotoEncargado();
+});
+
+document.addEventListener('keydown', event => {
+    const dialogo = document.getElementById('modalFotoEncargado');
+    if (event.key === 'Escape' && dialogo.open) {
+        event.preventDefault();
+        cerrarFotoEncargado();
+    }
+}, true);
+
+document.getElementById('modalFotoEncargado').addEventListener('click', event => {
+    if (event.target === event.currentTarget) cerrarFotoEncargado();
+});
 
 function cerrarModalAyuda() {
     document.getElementById('modalAyudaConsultas').classList.add('hidden');

@@ -681,7 +681,7 @@
                                                 <option value="mujer">Mujer</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div id="newCampoFechaNac">
                                             <label for="newFechaNac" class="text-xs font-bold text-gray-600">Fecha de
                                                 nacimiento (dd/mm/yyyy)</label>
                                             <input type="text" id="newFechaNac" placeholder="dd/mm/yyyy"
@@ -689,20 +689,20 @@
                                                 oninput="aplicarMascaraFechaDDMMYYYY(this); calcularEdadDesdeFecha('newFechaNac', 'newEdadVal', 'newSecTutor')"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
-                                        <div>
+                                        <div id="newCampoEdad">
                                             <label for="newEdadVal" class="text-xs font-bold text-gray-600">Edad
                                                 calculada</label>
                                             <input type="text" id="newEdadVal" readonly
                                                 placeholder="Se calcula con la fecha de nacimiento"
                                                 class="w-full mt-1 p-2.5 bg-gray-100 border border-gray-200 rounded-lg text-sm font-bold text-indigo-900">
                                         </div>
-                                        <div>
+                                        <div id="newCampoTelefono">
                                             <label for="newTel" class="text-xs font-bold text-gray-600">Teléfono /
                                                 WhatsApp</label>
                                             <input type="tel" id="newTel" inputmode="tel" autocomplete="tel"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
-                                        <div>
+                                        <div id="newCampoCelula">
                                             <label for="newCelula"
                                                 class="text-xs font-bold text-gray-600">Célula</label>
                                             <select id="newCelula"
@@ -716,10 +716,10 @@
                                                 class="hidden w-full mt-2 p-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                                         </div>
                                     </div>
-                                    <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3">
+                                    <div id="newFotoPerfilContenedor" class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3">
                                         <img id="newFotoPerfilPreview" class="hidden h-14 w-14 rounded-full border border-white object-cover shadow-sm" alt="Vista previa de la foto del campamentista">
                                         <div class="min-w-0 flex-1">
-                                            <label for="newFotoPerfil" class="block text-xs font-bold text-gray-800">Foto de perfil (opcional)</label>
+                                            <label for="newFotoPerfil" class="block text-xs font-bold text-gray-800">Foto de perfil</label>
                                             <input id="newFotoPerfil" type="file" accept="image/jpeg,image/png,image/webp" onchange="previsualizarFotoNuevaInscripcion(this)" class="mt-1 w-full text-xs">
                                             <input id="newFotoPerfilUrl" type="hidden">
                                             <p id="newFotoPerfilEstado" class="mt-1 text-xs text-gray-600" role="status">Opcional. JPG, PNG o WebP; máximo 3 MB.</p>
@@ -732,7 +732,7 @@
                                         <i class="fa-solid fa-ticket text-indigo-600"></i> Inscripción y asignación
                                     </h5>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
+                                        <div id="newCampoTalla">
                                             <label for="newTalla" class="text-xs font-bold text-gray-600">Talla de
                                                 polera</label>
                                             <select id="newTalla"
@@ -745,7 +745,7 @@
                                                 <option value="XL">XL</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div id="newCampoTipoInscripcion">
                                             <label for="newTipoInscripcion" class="text-xs font-bold text-gray-600">Tipo
                                                 de inscripción</label>
                                             <select id="newTipoInscripcion"
@@ -794,14 +794,14 @@
                                         </div>
                                         <div id="newSecTutor"
                                             class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 bg-yellow-50 p-3 rounded-lg border border-yellow-200">
-                                            <div>
+                                            <div id="newCampoTutorNombre">
                                                 <label for="newTutorNombre"
                                                     class="text-xs font-bold text-gray-600">Nombre del tutor
                                                     legal</label>
                                                 <input type="text" id="newTutorNombre"
                                                     class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                                             </div>
-                                            <div>
+                                            <div id="newCampoTutorTelefono">
                                                 <label for="newTutorTel"
                                                     class="text-xs font-bold text-gray-600">Teléfono del tutor</label>
                                                 <input type="tel" id="newTutorTel" inputmode="tel"
@@ -816,7 +816,7 @@
                                         <i class="fa-solid fa-heart-pulse text-rose-600"></i> Salud y seguridad
                                     </h5>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
+                                        <div id="newCampoActividad">
                                             <label for="newActividad" class="text-xs font-bold text-gray-600">Actividad
                                                 favorita</label>
                                             <select id="newActividad"
@@ -832,29 +832,29 @@
                                                 <option value="Juegos de Mesa">Juegos de Mesa</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div id="newCampoHabilidad">
                                             <label for="newHabilidad" class="text-xs font-bold text-gray-600">Habilidad
                                                 o talento especial</label>
                                             <input type="text" id="newHabilidad"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
-                                        <div>
+                                        <div id="newCampoSabeNadar">
                                             <label for="newSabeNadar" class="text-xs font-bold text-gray-600">¿Sabe
-                                                nadar? *</label>
-                                            <select id="newSabeNadar" required
+                                                nadar?</label>
+                                            <select id="newSabeNadar"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500">
                                                 <option value="">-- Seleccionar --</option>
                                                 <option value="true">Sí</option>
                                                 <option value="false">No</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div id="newCampoEmergencia">
                                             <label for="newEmergencia" class="text-xs font-bold text-gray-600">Contacto
                                                 de emergencia</label>
                                             <input type="text" id="newEmergencia"
                                                 class="w-full mt-1 p-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                         </div>
-                                        <div class="md:col-span-2">
+                                        <div id="newCampoAlergias" class="md:col-span-2">
                                             <label for="newAlergias" class="text-xs font-bold text-gray-600">Alergias o
                                                 medicamentos</label>
                                             <input type="text" id="newAlergias"
@@ -2156,6 +2156,28 @@
                         <p id="jcGestionMensaje" class="mt-3 text-xs" role="status"></p>
                     </section>
                     <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900">Campos de inscripción de esta gestión</h3>
+                                <p class="mt-1 max-w-3xl text-xs text-gray-600">Define por separado qué información se muestra y cuál es obligatoria al inscribir desde administración y al actualizar datos en el portal. Los campos ocultos conservan los datos ya registrados. C.I. y nombre siguen siendo obligatorios; el género se mantiene obligatorio en administración para gestionar las camas.</p>
+                            </div>
+                            <button id="btnGuardarConfigCamposInscripcion" type="button" onclick="guardarConfiguracionCamposInscripcionAdmin()" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Guardar configuración</button>
+                        </div>
+                        <p id="estadoConfigCamposInscripcion" class="mt-3 text-xs text-gray-600" role="status" aria-live="polite"></p>
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="w-full min-w-[780px] text-left text-xs text-gray-700">
+                                <thead class="bg-gray-50 uppercase text-gray-500">
+                                    <tr>
+                                        <th class="p-2">Información</th>
+                                        <th class="p-2">Inscripción administrativa</th>
+                                        <th class="p-2">Portal del campamentista</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaConfigCamposInscripcion" class="divide-y divide-gray-100"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                         <h3 class="font-bold text-gray-900">Crear gestión nueva</h3>
                         <p class="mt-1 text-xs text-gray-600">La gestión actual se guardará antes de iniciar la nueva.</p>
                         <form id="jcGestionNuevaForm" class="mt-4 flex flex-wrap items-end gap-3">
@@ -2571,6 +2593,7 @@
     </div>
 
     <script src="assets/js/date-format.js"></script>
+    <script src="assets/js/inscription-config.js"></script>
     <script src="assets/js/admin.js"></script>
     <script src="assets/js/competitions.js"></script>
     <script src="assets/js/team-management.js"></script>

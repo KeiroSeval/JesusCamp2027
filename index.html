@@ -292,7 +292,7 @@
                     </div>
                 </div>
 
-                <section class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4" aria-labelledby="tituloFotoPerfil">
+                <section id="secFotoPerfilPortal" class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4" aria-labelledby="tituloFotoPerfil">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                         <img id="fotoPerfilCampamentista" class="hidden h-16 w-16 shrink-0 rounded-full border border-white object-cover shadow-sm" alt="Foto de perfil">
                         <div class="min-w-0 flex-1">
@@ -326,25 +326,25 @@
                         <input type="text" id="usrNombre" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none font-semibold">
                     </div>
-                    <div>
+                    <div id="portalCampoTelefono">
                         <label for="usrTelefono" class="text-xs font-bold text-gray-500">Teléfono / WhatsApp</label>
                         <input type="tel" id="usrTelefono" inputmode="tel" autocomplete="tel" disabled
                             placeholder="Sin registrar"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
-                    <div>
+                    <div id="portalCampoFechaNac">
                         <label for="usrFechaNac" class="text-xs font-bold text-gray-500">Fecha de Nacimiento (dd/mm/yyyy)</label>
                         <input type="text" id="usrFechaNac" disabled placeholder="dd/mm/yyyy" inputmode="numeric"
                             maxlength="10" oninput="aplicarMascaraFechaDDMMYYYY(this); actualizarVistaFechaNacimiento()"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
-                    <div>
+                    <div id="portalCampoEdad">
                         <label for="usrEdadText" class="text-xs font-bold text-gray-500">Edad Calculada</label>
                         <input type="text" id="usrEdadText" disabled readonly
                             placeholder="Selecciona tu fecha de nacimiento"
                             class="w-full mt-1 p-2.5 bg-gray-100 border border-gray-200 rounded-lg text-sm font-bold text-indigo-900">
                     </div>
-                    <div>
+                    <div id="portalCampoCelula">
                         <label for="usrCelula" class="text-xs font-bold text-gray-500">Célula</label>
                         <select id="usrCelula" disabled
                             class="usr-input select-celula w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none"
@@ -353,7 +353,7 @@
                         <input type="text" id="usrCelulaOtra" disabled placeholder="Escribe el nombre de la célula"
                             class="usr-input hidden w-full mt-2 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
-                    <div>
+                    <div id="portalCampoTalla">
                         <label for="usrTalla" class="text-xs font-bold text-gray-500">Talla de Polera</label>
                         <select id="usrTalla" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
@@ -366,13 +366,13 @@
                             <option value="XXL">XXL</option>
                         </select>
                     </div>
-                    <div>
+                    <div id="portalCampoTipoInscripcion">
                         <label for="usrTipoInscripcion" class="text-xs font-bold text-gray-500">Tipo de Inscripción Solicitada</label>
                         <select id="usrTipoInscripcion" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none"></select>
                         <p id="usrTipoInscripcionCamasEstado" class="mt-1 text-[10px] text-gray-600" role="status" aria-live="polite"></p>
                     </div>
-                    <div>
+                    <div id="portalCampoActividad">
                         <label for="usrActividad" class="text-xs font-bold text-gray-500">Actividad Favorita</label>
                         <select id="usrActividad" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
@@ -387,26 +387,26 @@
                             <option value="Juegos de Mesa">Juegos de Mesa</option>
                         </select>
                     </div>
-                    <div>
+                    <div id="portalCampoHabilidad">
                         <label for="usrHabilidad" class="text-xs font-bold text-gray-500">Habilidad o Talento Especial</label>
                         <input type="text" id="usrHabilidad" disabled placeholder="Sin registrar"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
-                    <div>
-                        <label for="usrSabeNadar" class="text-xs font-bold text-gray-500">¿Sabes nadar? *</label>
-                        <select id="usrSabeNadar" disabled required
+                    <div id="portalCampoSabeNadar">
+                        <label for="usrSabeNadar" class="text-xs font-bold text-gray-500">¿Sabes nadar?</label>
+                        <select id="usrSabeNadar" disabled
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                             <option value="">-- Selecciona una opción --</option>
                             <option value="true">Sí</option>
                             <option value="false">No</option>
                         </select>
                     </div>
-                    <div>
+                    <div id="portalCampoEmergencia">
                         <label for="usrEmergencia" class="text-xs font-bold text-gray-500">Contacto de Emergencia</label>
                         <input type="text" id="usrEmergencia" disabled placeholder="Sin registrar"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
                     </div>
-                    <div class="md:col-span-2">
+                    <div id="portalCampoAlergias" class="md:col-span-2">
                         <label for="usrAlergias" class="text-xs font-bold text-gray-500">Alergias o Medicamentos</label>
                         <input type="text" id="usrAlergias" disabled placeholder="Ninguna"
                             class="usr-input w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none">
@@ -418,12 +418,12 @@
                             <i class="fa-solid fa-child-reaching"></i> Información de Tutor Legal (Requerido para
                             Menores de Edad)
                         </div>
-                        <div>
+                        <div id="portalCampoTutorNombre">
                             <label for="usrTutorNombre" class="text-xs font-bold text-gray-500">Nombre del Tutor</label>
                             <input type="text" id="usrTutorNombre" disabled placeholder="Nombre del Tutor"
                                 class="usr-input w-full mt-1 p-2.5 bg-white border border-gray-200 rounded-lg text-sm outline-none">
                         </div>
-                        <div>
+                        <div id="portalCampoTutorTelefono">
                             <label for="usrTutorTel" class="text-xs font-bold text-gray-500">Teléfono del Tutor</label>
                             <input type="tel" id="usrTutorTel" inputmode="tel" disabled
                                 placeholder="Teléfono del Tutor"
@@ -637,6 +637,18 @@
         </div>
     </div>
 
+    <dialog id="modalFotoEncargado" class="w-11/12 max-w-2xl rounded-2xl bg-white p-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b pb-2">
+            <h3 class="font-bold text-sm text-gray-900">Foto del encargado</h3>
+            <button type="button" onclick="cerrarFotoEncargado()" aria-label="Cerrar foto ampliada"
+                class="rounded-lg bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 hover:bg-gray-200">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <img id="imagenFotoEncargadoAmpliada" alt=""
+            class="mx-auto mt-3 max-h-[75vh] max-w-full rounded-xl object-contain">
+    </dialog>
+
     <!-- MODAL MOSTRAR QR CON BOTÓN DE DESCARGA -->
     <div id="modalVerQr"
         class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
@@ -682,6 +694,7 @@
     </div>
 
     <script src="assets/js/date-format.js"></script>
+    <script src="assets/js/inscription-config.js"></script>
     <script src="assets/js/portal.js"></script>
     <script src="assets/js/team-management.js"></script>
 </body>

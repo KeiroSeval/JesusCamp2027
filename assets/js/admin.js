@@ -96,6 +96,8 @@ let tiposInscripcionGlobal = [];
 let listaInscritosGlobal = [];
 let listaResponsablesAdminGlobal = [];
 let errorListaResponsablesAdmin = null;
+let configuracionCamposInscripcionAdmin = crearConfiguracionCamposInscripcionPredeterminada();
+let configuracionCamposInscripcionAdminDisponible = false;
 let listaPagosGlobal = [];
 let listaPagosSaldoGlobal = [];
 let solicitudesEdicionGlobal = [];
@@ -152,6 +154,177 @@ const CELULAS_PREDEFINIDAS = [
     'Generación de Fuego', 'Getsemaní', 'Hijas del Rey', 'Talita Cumi', 'Segadores', 'Ninguna'
 ];
 const TIPOS_ARCHIVO_ADMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+function renderizarTablaConfiguracionCamposInscripcion() {
+    const tbody = document.getElementById('tablaConfigCamposInscripcion');
+    tbody.innerHTML = CAMPOS_CONFIGURABLES_INSCRIPCION.map(campo => {
+        const controles = ['admin', 'portal'].map(superficie => {
+            const config = obtenerConfiguracionCampoInscripcion(
+                configuracionCamposInscripcionAdmin,
+                campo.key,
+                superficie
+            );
+            const idVisible = `configCampo_${campo.key}_${superficie}_visible`;
+            const idRequired = `configCampo_${campo.key}_${superficie}_required`;
+            return `<div class="flex flex-wrap gap-x-4 gap-y-2">
+                <label for="${idVisible}" class="inline-flex items-center gap-1.5">
+                    <input id="${idVisible}" type="checkbox" data-campo-config="${campo.key}" data-superficie-config="${superficie}" data-propiedad-config="visible" ${config.visible ? 'checked' : ''}>
+                    Visible
+                </label>
+                <label for="${idRequired}" class="inline-flex items-center gap-1.5">
+                    <input id="${idRequired}" type="checkbox" data-campo-config="${campo.key}" data-superficie-config="${superficie}" data-propiedad-config="required" ${config.required ? 'checked' : ''} ${config.visible ? '' : 'disabled'}>
+                    Obligatorio
+                </label>
+            </div>`;
+        });
+        return `<tr>
+            <th scope="row" class="p-2 font-semibold">${escaparHtml(campo.label)}</th>
+            <td class="p-2">${controles[0]}</td>
+            <td class="p-2">${controles[1]}</td>
+        </tr>`;
+    }).join('');
+}
+
+document.getElementById('tablaConfigCamposInscripcion').addEventListener(
+    'change',
+    cambiarCampoConfiguracionInscripcion
+);
+
+function aplicarConfiguracionCamposFormularioAdmin() {
+    for (const campo of CAMPOS_CONFIGURABLES_INSCRIPCION) {
+        const superficie = campo.admin;
+        const config = obtenerConfiguracionCampoInscripcion(
+            configuracionCamposInscripcionAdmin,
+            campo.key,
+            'admin'
+        );
+        const wrapper = document.getElementById(superficie.wrapper);
+        const input = superficie.input ? document.getElementById(superficie.input) : null;
+        if (wrapper) wrapper.classList.toggle('hidden', !config.visible);
+        if (input) {
+            const obligatorio = config.visible && config.required;
+            input.required = obligatorio && campo.key !== 'foto_perfil_url';
+            const label = document.querySelector(`label[for="${superficie.input}"]`);
+            actualizarIndicadorCampoObligatorio(label, obligatorio);
+        }
+    }
+
+    const fechaVisible = obtenerConfiguracionCampoInscripcion(
+        configuracionCamposInscripcionAdmin,
+        'fecha_nacimiento',
+        'admin'
+    ).visible;
+    document.getElementById('newCampoEdad').classList.toggle('hidden', !fechaVisible);
+    actualizarVisibilidadTutorInscripcionAdmin();
+}
+
+function actualizarVisibilidadTutorInscripcionAdmin() {
+    const configNombre = obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionAdmin, 'tutor_nombre', 'admin');
+    const configTelefono = obtenerConfiguracionCampoInscripcion(configuracionCamposInscripcionAdmin, 'tutor_telefono', 'admin');
+    const fecha = convertirFechaNacimientoISO(document.getElementById('newFechaNac').value.trim());
+    const esMenor = fecha ? calcularEdad(fecha) < 18 : document.getElementById('newEsMenor').checked;
+    for (const [config, id] of [
+        [configNombre, 'newTutorNombre'],
+        [configTelefono, 'newTutorTel']
+    ]) {
+        const input = document.getElementById(id);
+        input.required = esMenor && config.visible && config.required;
+        actualizarIndicadorCampoObligatorio(
+            document.querySelector(`label[for="${id}"]`),
+            input.required
+        );
+    }
+    document.getElementById('newSecTutor').classList.toggle(
+        'hidden',
+        !esMenor || (!configNombre.visible && !configTelefono.visible)
+    );
+}
+
+function actualizarIndicadorCampoObligatorio(label, obligatorio) {
+    if (!label) return;
+    let indicador = label.querySelector('[data-indicador-obligatorio]');
+    if (obligatorio && !indicador) {
+        indicador = document.createElement('span');
+        indicador.dataset.indicadorObligatorio = 'true';
+        indicador.textContent = ' *';
+        label.append(indicador);
+    } else if (!obligatorio && indicador) {
+        indicador.remove();
+    }
+}
+
+async function cargarConfiguracionCamposInscripcionAdmin() {
+    const estado = document.getElementById('estadoConfigCamposInscripcion');
+    const boton = document.getElementById('btnGuardarConfigCamposInscripcion');
+    boton.disabled = true;
+    configuracionCamposInscripcionAdminDisponible = false;
+    try {
+        const { data, error } = await db.from('configuracion_sistema')
+            .select('valor')
+            .eq('clave', CLAVE_CONFIG_CAMPOS_INSCRIPCION)
+            .maybeSingle();
+        if (error) throw new Error(error.message);
+        configuracionCamposInscripcionAdmin = normalizarConfiguracionCamposInscripcion(data?.valor ?? null);
+        configuracionCamposInscripcionAdminDisponible = true;
+        estado.textContent = 'Configuración cargada para la gestión activa.';
+        estado.classList.remove('text-red-600');
+    } catch (error) {
+        console.error('Error cargando campos de inscripción:', error);
+        estado.textContent = `No se pudo cargar la configuración de campos: ${error.message}`;
+        estado.classList.add('text-red-600');
+    }
+    renderizarTablaConfiguracionCamposInscripcion();
+    aplicarConfiguracionCamposFormularioAdmin();
+    boton.disabled = !configuracionCamposInscripcionAdminDisponible || !tienePermisoAdmin('gestiones');
+}
+
+function cambiarCampoConfiguracionInscripcion(event) {
+    const input = event.target.closest('[data-campo-config]');
+    if (!input) return;
+    const { campoConfig: key, superficieConfig: superficie, propiedadConfig: propiedad } = input.dataset;
+    const config = configuracionCamposInscripcionAdmin.fields[key]?.[superficie];
+    if (!config || !['admin', 'portal'].includes(superficie) || !['visible', 'required'].includes(propiedad)) return;
+    config[propiedad] = input.checked;
+    if (propiedad === 'visible' && !input.checked) {
+        config.required = false;
+        const obligatorio = document.getElementById(`configCampo_${key}_${superficie}_required`);
+        obligatorio.checked = false;
+        obligatorio.disabled = true;
+    } else if (propiedad === 'visible') {
+        const obligatorio = document.getElementById(`configCampo_${key}_${superficie}_required`);
+        obligatorio.disabled = false;
+    }
+}
+
+async function guardarConfiguracionCamposInscripcionAdmin() {
+    if (!tienePermisoAdmin('gestiones') || !configuracionCamposInscripcionAdminDisponible) {
+        return alert('No se puede guardar la configuración hasta cargarla correctamente y tener permiso para gestionar.');
+    }
+    const boton = document.getElementById('btnGuardarConfigCamposInscripcion');
+    const estado = document.getElementById('estadoConfigCamposInscripcion');
+    boton.disabled = true;
+    estado.textContent = 'Guardando configuración…';
+    try {
+        const { error } = await db.from('configuracion_sistema').upsert({
+            clave: CLAVE_CONFIG_CAMPOS_INSCRIPCION,
+            valor: JSON.stringify(configuracionCamposInscripcionAdmin)
+        });
+        if (error) throw new Error(error.message);
+        configuracionCamposInscripcionAdmin = normalizarConfiguracionCamposInscripcion(
+            configuracionCamposInscripcionAdmin
+        );
+        renderizarTablaConfiguracionCamposInscripcion();
+        aplicarConfiguracionCamposFormularioAdmin();
+        estado.textContent = 'Configuración guardada para esta gestión.';
+        estado.classList.remove('text-red-600');
+    } catch (error) {
+        console.error('Error guardando campos de inscripción:', error);
+        estado.textContent = `No se pudo guardar la configuración: ${error.message}`;
+        estado.classList.add('text-red-600');
+    } finally {
+        boton.disabled = false;
+    }
+}
 
 function validarArchivo(file, soloImagen = false) {
     const tiposPermitidos = soloImagen
@@ -1739,6 +1912,7 @@ function aplicarPermisosVisuales() {
 }
 
 async function cargarTodoElDashboard() {
+    await cargarConfiguracionCamposInscripcionAdmin();
     const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
     const puedeVerDatosCompletos = esSuper || permisosAdmin.inscritosVer || permisosAdmin.reportesVer;
     const necesitaListaBase = esSuper || permisosAdmin.competencias || permisosAdmin.participantes ||
@@ -2877,6 +3051,26 @@ async function crearNuevoCampamentista(e) {
         ? calcularEdad(fechaNacVal) < 18
         : document.getElementById('newEsMenor').checked;
 
+    for (const campo of CAMPOS_CONFIGURABLES_INSCRIPCION) {
+        const configuracion = obtenerConfiguracionCampoInscripcion(
+            configuracionCamposInscripcionAdmin,
+            campo.key,
+            'admin'
+        );
+        if (!configuracion.visible || !configuracion.required) continue;
+        if (['tutor_nombre', 'tutor_telefono'].includes(campo.key) && !esMenorVal) continue;
+        const input = campo.admin.input ? document.getElementById(campo.admin.input) : null;
+        const valor = campo.key === 'foto_perfil_url'
+            ? (document.getElementById('newFotoPerfil').files[0] ||
+                urlFotoPerfilImportadaSegura(document.getElementById('newFotoPerfilUrl').value))
+            : input?.value.trim();
+        if (!valor) {
+            alert(`Completa el campo obligatorio: ${campo.label}.`);
+            input?.focus();
+            return;
+        }
+    }
+
     const genero = document.getElementById('newGenero').value;
     const categoriaId = document.getElementById('newTipoInscripcion').value;
     const categoria = tiposInscripcionGlobal.find(tipo => String(tipo.id) === String(categoriaId));
@@ -3854,3 +4048,6 @@ function cerrarSesion() {
     cuentaGlobalPendiente = null;
     location.reload();
 }
+
+document.getElementById('newEsMenor').addEventListener('change', actualizarVisibilidadTutorInscripcionAdmin);
+document.getElementById('newFechaNac').addEventListener('input', actualizarVisibilidadTutorInscripcionAdmin);

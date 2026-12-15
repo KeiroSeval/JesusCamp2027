@@ -478,6 +478,7 @@ function usarDatosInscritoAnterior() {
             !document.getElementById('newEsMenor').checked
         );
     }
+    actualizarVisibilidadTutorInscripcionAdmin();
 
     limpiarSugerenciaInscrito();
     mostrarEstadoSugerenciaInscrito('Se copiaron los datos anteriores. Revísalos antes de guardar.');
