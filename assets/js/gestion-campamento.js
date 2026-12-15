@@ -484,7 +484,7 @@ function usarDatosInscritoAnterior() {
 }
 
 async function cargarGestionesCampamentoAdmin() {
-    if (!adminSesion || !tienePermisoAdmin('gestiones')) return;
+    if (!adminSesion || !tienePermisoAdmin('gestiones')) return false;
     const mensaje = document.getElementById('jcGestionMensaje');
     try {
         const { data, error } = await db.rpc('jc_gestion_listar', parametrosGestion());
@@ -495,11 +495,68 @@ async function cargarGestionesCampamentoAdmin() {
         selector.innerHTML = gestionesCampamento.map(gestion =>
             `<option value="${escaparGestion(gestion.id)}" ${gestion.activa ? 'selected' : ''}>${escaparGestion(gestion.nombre)}${gestion.activa ? ' · Activa' : ''}</option>`
         ).join('');
+        actualizarBotonesGestionSeleccionada();
         const actual = gestionesCampamento.find(gestion => gestion.activa);
         mostrarMensajeGestion(mensaje, actual ? `Gestión activa: ${actual.nombre}.` : 'No hay una gestión activa.', !actual);
+        return true;
     } catch (error) {
         console.error('Error cargando gestiones del campamento:', error);
         mostrarMensajeGestion(mensaje, `No se pudieron cargar las gestiones: ${error.message}`, true);
+        return false;
+    }
+}
+
+function actualizarBotonesGestionSeleccionada() {
+    const seleccionada = gestionesCampamento.find(
+        gestion => gestion.id === document.getElementById('jcGestionSelector').value
+    );
+    document.getElementById('jcGestionRenombrar').disabled = !seleccionada;
+    document.getElementById('jcGestionEliminar').disabled = !seleccionada || seleccionada.activa;
+}
+
+async function renombrarGestionSeleccionada() {
+    const id = document.getElementById('jcGestionSelector').value;
+    const seleccionada = gestionesCampamento.find(gestion => gestion.id === id);
+    if (!seleccionada) return;
+    const entrada = window.prompt(`Nuevo nombre para ${seleccionada.nombre}:`, seleccionada.nombre);
+    if (entrada === null) return;
+    const nombre = entrada.trim();
+    if (!nombre) {
+        mostrarMensajeGestion(document.getElementById('jcGestionMensaje'), 'Escribe un nombre para la gestión.', true);
+        return;
+    }
+    if (nombre.length > 100) {
+        mostrarMensajeGestion(document.getElementById('jcGestionMensaje'), 'El nombre no puede superar los 100 caracteres.', true);
+        return;
+    }
+    if (nombre === seleccionada.nombre) return;
+
+    const boton = document.getElementById('jcGestionRenombrar');
+    boton.disabled = true;
+    try {
+        const { error } = await db.rpc('jc_gestion_renombrar', {
+            ...parametrosGestion(),
+            p_gestion_id: id,
+            p_nombre: nombre
+        });
+        if (error) throw new Error(error.message);
+        const listaActualizada = await cargarGestionesCampamentoAdmin();
+        if (listaActualizada) {
+            document.getElementById('jcGestionSelector').value = id;
+            actualizarBotonesGestionSeleccionada();
+        }
+        mostrarMensajeGestion(
+            document.getElementById('jcGestionMensaje'),
+            listaActualizada
+                ? `${seleccionada.nombre} ahora se llama ${nombre}.`
+                : `La gestión se renombró, pero no se pudo actualizar la lista. Actualiza el panel.`,
+            !listaActualizada
+        );
+    } catch (error) {
+        console.error('Error renombrando gestión:', error);
+        mostrarMensajeGestion(document.getElementById('jcGestionMensaje'), `No se pudo cambiar el nombre: ${error.message}`, true);
+    } finally {
+        actualizarBotonesGestionSeleccionada();
     }
 }
 
@@ -523,6 +580,36 @@ async function activarGestionSeleccionada() {
         mostrarMensajeGestion(document.getElementById('jcGestionMensaje'), `No se pudo abrir la gestión: ${error.message}`, true);
     } finally {
         boton.disabled = false;
+    }
+}
+
+async function eliminarGestionSeleccionada() {
+    const id = document.getElementById('jcGestionSelector').value;
+    const seleccionada = gestionesCampamento.find(gestion => gestion.id === id);
+    if (!seleccionada || seleccionada.activa) return;
+    if (!confirm(`¿Eliminar permanentemente la gestión ${seleccionada.nombre}? Se borrarán sus respaldos y datos asociados. Esta acción no se puede deshacer.`)) return;
+    const boton = document.getElementById('jcGestionEliminar');
+    boton.disabled = true;
+    try {
+        const { error } = await db.rpc('jc_gestion_eliminar', {
+            ...parametrosGestion(),
+            p_gestion_id: id
+        });
+        if (error) throw new Error(error.message);
+        gestionesCampamento = gestionesCampamento.filter(gestion => gestion.id !== id);
+        const listaActualizada = await cargarGestionesCampamentoAdmin();
+        mostrarMensajeGestion(
+            document.getElementById('jcGestionMensaje'),
+            listaActualizada
+                ? `${seleccionada.nombre} fue eliminada permanentemente.`
+                : `${seleccionada.nombre} fue eliminada, pero no se pudo actualizar la lista. Actualiza el panel.`,
+            !listaActualizada
+        );
+    } catch (error) {
+        console.error('Error eliminando gestión:', error);
+        mostrarMensajeGestion(document.getElementById('jcGestionMensaje'), `No se pudo eliminar la gestión: ${error.message}`, true);
+    } finally {
+        actualizarBotonesGestionSeleccionada();
     }
 }
 
@@ -608,6 +695,9 @@ async function recargarDatosGestion() {
 }
 
 document.getElementById('jcGestionActivar').addEventListener('click', activarGestionSeleccionada);
+document.getElementById('jcGestionRenombrar').addEventListener('click', renombrarGestionSeleccionada);
+document.getElementById('jcGestionEliminar').addEventListener('click', eliminarGestionSeleccionada);
+document.getElementById('jcGestionSelector').addEventListener('change', actualizarBotonesGestionSeleccionada);
 document.getElementById('jcGestionNuevaForm').addEventListener('submit', crearGestion);
 document.getElementById('jcGestionBuscarForm').addEventListener('submit', buscarInscritosGestionesAnteriores);
 const ciInscripcionInput = document.getElementById('newCi');
