@@ -70,8 +70,12 @@ aplica
 `database/migrations/20261230_jc_permisos_reportes.sql` después de
 `20261214_jc_responsables_administrativos.sql`; luego aplica
 `database/migrations/20261230_jc_plantillas_reportes_compartidas.sql` para
-habilitar el guardado y borrado compartido de plantillas. Los usuarios con
-permiso de edición pueden importar a Supabase las plantillas antiguas que
+habilitar el guardado y borrado compartido de plantillas, y después
+`database/migrations/20261231_jc_plantillas_reportes_jerarquia_filtros.sql`
+para guardar las nuevas jerarquías y filtros en las plantillas. El constructor
+permite ordenar varios campos de fila; los filtros por campo se combinan con
+AND y admiten igualdad, diferencia y búsqueda de texto contenido. Los usuarios
+con permiso de edición pueden importar a Supabase las plantillas antiguas que
 todavía tengan guardadas en su navegador.
 El reporte de camas cuenta inscritos cuya categoría tiene `incluye_cama`; no
 representa inventario físico ni preinscripciones pendientes. El reporte por

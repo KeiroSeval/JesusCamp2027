@@ -133,6 +133,7 @@ let instanciaGrafico = null;
 let reporteCsvActual = null;
 let plantillasReportesCompartidas = [];
 let plantillasReportesCargadas = false;
+let filasJerarquiaReporte = ['equipo'];
 let importacionInscritosPendiente = [];
 const CAMPOS_IMPORTABLES_INSCRITOS = [
     'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
@@ -1885,27 +1886,51 @@ async function completarInicioSesionAdmin(admin, passwordHash, globalUserId) {
     cargarColumnasInscritosPerfil();
 
     document.getElementById('secLogin').classList.add('hidden');
-    document.getElementById('secDashboard').classList.remove('hidden');
-    document.getElementById('btnToggleSidebar').classList.remove('hidden');
-    document.getElementById('txtAdminInfo').innerText = `${admin.nombre}`;
-    document.getElementById('btnPerfilAdmin').classList.remove('hidden');
-    document.getElementById('btnCerrarSesion').classList.remove('hidden');
+    document.getElementById('secPrimerIngreso').classList.add('hidden');
+    document.getElementById('secCargandoPanel').classList.remove('hidden');
+    document.getElementById('loginPass').value = '';
 
-    await cargarTiposInscripcion();
-    aplicarPermisosVisuales();
-    await cargarTodoElDashboard();
-    if (typeof inicializarAdministracionEquipos === 'function') {
-        await inicializarAdministracionEquipos();
+    try {
+        await cargarTiposInscripcion();
+        aplicarPermisosVisuales();
+        await cargarTodoElDashboard();
+        if (typeof inicializarAdministracionEquipos === 'function') {
+            await inicializarAdministracionEquipos();
+        }
+        if (typeof cargarGestionesCampamentoAdmin === 'function') {
+            await cargarGestionesCampamentoAdmin();
+        }
+        inicializarCatalogoReportes();
+        await cargarPlantillasSelect();
+        const primeraPestanaDisponible = Array.from(document.querySelectorAll('.tab-btn'))
+            .find(boton => getComputedStyle(boton).display !== 'none');
+        if (primeraPestanaDisponible) cambiarPestana(primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase());
+
+        document.getElementById('txtAdminInfo').innerText = `${admin.nombre}`;
+        document.getElementById('btnToggleSidebar').classList.remove('hidden');
+        document.getElementById('btnPerfilAdmin').classList.remove('hidden');
+        document.getElementById('btnCerrarSesion').classList.remove('hidden');
+        document.getElementById('secCargandoPanel').classList.add('hidden');
+        document.getElementById('secDashboard').classList.remove('hidden');
+        try {
+            await registrarLogAuditoria('Inicio de Sesión', 'Acceso', 'El administrador ingresó al sistema.');
+        } catch (error) {
+            console.error('No se pudo registrar el inicio de sesión en auditoría:', error);
+        }
+    } catch (error) {
+        console.error('Error preparando el panel administrativo:', error);
+        adminSesion = null;
+        adminHashSesion = null;
+        adminUsuarioGlobalId = null;
+        permisosAdmin = {};
+        document.getElementById('secCargandoPanel').classList.add('hidden');
+        document.getElementById('secDashboard').classList.add('hidden');
+        document.getElementById('btnToggleSidebar').classList.add('hidden');
+        document.getElementById('btnPerfilAdmin').classList.add('hidden');
+        document.getElementById('btnCerrarSesion').classList.add('hidden');
+        document.getElementById('secLogin').classList.remove('hidden');
+        alert(`No se pudo preparar el panel administrativo: ${error.message || 'error de conexión o carga'}. Vuelve a ingresar.`);
     }
-    if (typeof cargarGestionesCampamentoAdmin === 'function') {
-        await cargarGestionesCampamentoAdmin();
-    }
-    const primeraPestanaDisponible = Array.from(document.querySelectorAll('.tab-btn'))
-        .find(boton => getComputedStyle(boton).display !== 'none');
-    if (primeraPestanaDisponible) cambiarPestana(primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase());
-    inicializarCatalogoReportes();
-    await cargarPlantillasSelect();
-    await registrarLogAuditoria('Inicio de Sesión', 'Acceso', 'El administrador ingresó al sistema.');
 }
 
 async function calcularSHA256(texto) {
@@ -2496,6 +2521,15 @@ async function guardarPlantillaReporte() {
     const nombre = document.getElementById('txtNombrePlantilla').value.trim();
     if (!nombre) return alert('Ingresa un nombre para identificar la plantilla.');
     if (nombre.length > 80) return alert('El nombre no puede superar 80 caracteres.');
+    const filtros = obtenerFiltrosReporte();
+    if (filtros.some(filtro => !filtro.campo || !filtro.valor || filtro.valor.length > 200)) {
+        return alert('Completa cada filtro con un valor de hasta 200 caracteres antes de guardar.');
+    }
+    const fechaDesde = document.getElementById('repFechaDesde').value;
+    const fechaHasta = document.getElementById('repFechaHasta').value;
+    if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+        return alert('La fecha inicial no puede ser posterior a la fecha final.');
+    }
 
     const existente = plantillasReportesCompartidas.find(plantilla =>
         plantilla.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es')
@@ -2505,14 +2539,14 @@ async function guardarPlantillaReporte() {
     }
 
     const config = {
-        fila: document.getElementById('repFilaSelect').value,
-        subfila: document.getElementById('repSubfilaSelect').value,
+        filas: obtenerFilasJerarquiaReporte(),
         columna: document.getElementById('repColumnaSelect').value,
         valor: document.getElementById('repValorSelect').value,
         grafico: document.getElementById('repGraficoTipo').value,
         soloDeudores: document.getElementById('repSoloDeudores').checked,
-        fechaDesde: document.getElementById('repFechaDesde').value,
-        fechaHasta: document.getElementById('repFechaHasta').value
+        fechaDesde,
+        fechaHasta,
+        filtros
     };
 
     const boton = document.getElementById('btnGuardarPlantillaReporte');
@@ -2624,23 +2658,32 @@ async function cargarPlantillaReporte(id) {
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
-    if (!camposPermitidos.has(c.fila) ||
-        ![c.subfila, c.columna].filter(Boolean).every(campo => camposPermitidos.has(campo)) ||
+    const filas = Array.isArray(c.filas) ? c.filas : [c.fila, c.subfila].filter(Boolean);
+    const filtros = Array.isArray(c.filtros) ? c.filtros : [];
+    if (!filas.length ||
+        !filas.every(campo => typeof campo === 'string' && camposPermitidos.has(campo)) ||
+        new Set(filas).size !== filas.length ||
+        ![c.columna].filter(Boolean).every(campo => camposPermitidos.has(campo)) ||
+        !filtros.every(filtro => filtro && typeof filtro.campo === 'string' &&
+            camposPermitidos.has(filtro.campo) &&
+            ['igual', 'contiene', 'distinto'].includes(filtro.operador) &&
+            typeof filtro.valor === 'string') ||
         !metricasPermitidas.some(valor => valor.id === c.valor) ||
+        (c.columna && filas.includes(c.columna)) ||
         (c.soloDeudores && !tienePermisoAdmin('verFinanzas'))) {
         alert('Esta plantilla contiene campos que no están disponibles con tus permisos actuales.');
         return;
     }
 
-    document.getElementById('repFilaSelect').value = c.fila || 'equipo';
-    document.getElementById('repSubfilaSelect').value = c.subfila || '';
+    establecerFilasJerarquiaReporte(filas);
     document.getElementById('repColumnaSelect').value = c.columna || '';
     document.getElementById('repValorSelect').value = c.valor || 'personas';
     document.getElementById('repGraficoTipo').value = c.grafico || 'bar';
     document.getElementById('repSoloDeudores').checked = !!c.soloDeudores;
     document.getElementById('repFechaDesde').value = c.fechaDesde || '';
     document.getElementById('repFechaHasta').value = c.fechaHasta || '';
-    normalizarDimensionesReporte('plantilla');
+    renderizarFiltrosReporte(filtros);
+    normalizarDimensionesReporte();
 
     await generarReporteGrafico();
 }
@@ -2695,18 +2738,22 @@ function normalizarPlantillaLocalReporte(configuracion) {
     if (!configuracion || typeof configuracion !== 'object' || Array.isArray(configuracion)) {
         throw new Error('La configuración local no es válida.');
     }
+    const filas = Array.isArray(configuracion.filas)
+        ? configuracion.filas
+        : [configuracion.fila || configuracion.variable || 'equipo', configuracion.subfila].filter(Boolean);
+    const filtros = Array.isArray(configuracion.filtros) ? configuracion.filtros : [];
     return {
-        fila: typeof configuracion.fila === 'string'
-            ? configuracion.fila
-            : typeof configuracion.variable === 'string' ? configuracion.variable : 'equipo',
-        subfila: typeof configuracion.subfila === 'string' ? configuracion.subfila : '',
+        filas: filas.filter(campo => typeof campo === 'string'),
         columna: typeof configuracion.columna === 'string' ? configuracion.columna : '',
         valor: typeof configuracion.valor === 'string' ? configuracion.valor : 'personas',
         grafico: ['bar', 'line', 'pie', 'doughnut'].includes(configuracion.grafico)
             ? configuracion.grafico : 'bar',
         soloDeudores: !!configuracion.soloDeudores,
         fechaDesde: typeof configuracion.fechaDesde === 'string' ? configuracion.fechaDesde : '',
-        fechaHasta: typeof configuracion.fechaHasta === 'string' ? configuracion.fechaHasta : ''
+        fechaHasta: typeof configuracion.fechaHasta === 'string' ? configuracion.fechaHasta : '',
+        filtros: filtros.filter(filtro => filtro && typeof filtro.campo === 'string' &&
+            ['igual', 'contiene', 'distinto'].includes(filtro.operador) &&
+            typeof filtro.valor === 'string')
     };
 }
 
@@ -2789,23 +2836,26 @@ function escaparHtmlReporte(valor) {
 
 function inicializarCatalogoReportes() {
     const camposDisponibles = obtenerCamposDisponiblesReporte();
-    const campos = camposDisponibles.map(campo =>
-        `<option value="${escaparHtmlReporte(campo.id)}">${escaparHtmlReporte(campo.label)}</option>`
-    ).join('');
     const metricas = VALORES_REPORTE.filter(valor =>
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
 
-    document.getElementById('repFilaSelect').innerHTML = campos;
-    document.getElementById('repSubfilaSelect').innerHTML = `<option value="">Sin subfilas</option>${campos}`;
-    document.getElementById('repColumnaSelect').innerHTML = `<option value="">Sin columnas</option>${campos}`;
+    filasJerarquiaReporte = [camposDisponibles.some(campo => campo.id === 'equipo')
+        ? 'equipo'
+        : camposDisponibles[0]?.id].filter(Boolean);
+    document.getElementById('repColumnaSelect').replaceChildren(
+        new Option('Sin columnas', ''),
+        ...camposDisponibles.map(campo => new Option(campo.label, campo.id))
+    );
     document.getElementById('repValorSelect').innerHTML = metricas
         .map(valor => `<option value="${valor.id}">${valor.label}</option>`)
         .join('');
 
-    document.getElementById('repFilaSelect').value = 'equipo';
-    document.getElementById('repSubfilaSelect').value = '';
+    document.getElementById('repColumnaSelect').value = '';
+    renderizarFilasJerarquiaReporte();
+    normalizarDimensionesReporte();
+    renderizarFiltrosReporte([]);
     document.getElementById('repFiltroDeudores').classList.toggle('hidden', !tienePermisoAdmin('verFinanzas'));
     document.getElementById('repValorSelect').value = 'personas';
     document.getElementById('btnGuardarPlantillaReporte').classList.toggle('hidden', !tienePermisoAdmin('reportesCrear'));
@@ -2816,24 +2866,173 @@ function inicializarCatalogoReportes() {
     reporteCsvActual = null;
 }
 
-function normalizarDimensionesReporte(origen) {
-    const dimensiones = [
-        ['fila', document.getElementById('repFilaSelect')],
-        ['subfila', document.getElementById('repSubfilaSelect')],
-        ['columna', document.getElementById('repColumnaSelect')]
-    ];
-    const elegidas = new Set();
-    dimensiones.forEach(([id, select]) => {
-        if (!select.value) return;
-        if (elegidas.has(select.value)) {
-            if (id === origen) select.value = '';
-            else {
-                const alternativa = [...select.options].find(option => option.value && !elegidas.has(option.value));
-                select.value = alternativa?.value || '';
-            }
-        }
-        if (select.value) elegidas.add(select.value);
+function obtenerFilasJerarquiaReporte() {
+    return [...filasJerarquiaReporte];
+}
+
+function establecerFilasJerarquiaReporte(filas) {
+    const disponibles = new Set(obtenerCamposDisponiblesReporte().map(campo => campo.id));
+    const filasValidas = filas.filter(campo => disponibles.has(campo));
+    if (!filasValidas.length || new Set(filasValidas).size !== filasValidas.length) {
+        throw new Error('La jerarquía de filas de la plantilla no es válida.');
+    }
+    filasJerarquiaReporte = [...filasValidas];
+    renderizarFilasJerarquiaReporte();
+    normalizarDimensionesReporte();
+}
+
+function renderizarFilasJerarquiaReporte() {
+    const lista = document.getElementById('repFilasJerarquia');
+    const selector = document.getElementById('repCampoFilaNuevo');
+    if (!lista || !selector) return;
+    const camposDisponibles = obtenerCamposDisponiblesReporte();
+    const camposElegidos = new Set(filasJerarquiaReporte);
+    const opcionesDisponibles = camposDisponibles.filter(campo => !camposElegidos.has(campo.id));
+    selector.replaceChildren(...opcionesDisponibles.map(campo => new Option(campo.label, campo.id)));
+    document.getElementById('btnAgregarFilaReporte').disabled = opcionesDisponibles.length === 0;
+
+    const elementos = filasJerarquiaReporte.map((campoId, indice) => {
+        const campo = camposDisponibles.find(item => item.id === campoId);
+        const elemento = document.createElement('li');
+        elemento.className = 'flex min-w-0 items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-2';
+
+        const etiqueta = document.createElement('span');
+        etiqueta.className = 'min-w-0 flex-1 break-words text-sm font-semibold text-gray-800';
+        etiqueta.textContent = `${indice + 1}. ${campo?.label || campoId}`;
+        elemento.append(etiqueta);
+
+        const botonSubir = document.createElement('button');
+        botonSubir.type = 'button';
+        botonSubir.className = 'min-h-10 min-w-10 rounded-lg border border-gray-300 bg-white text-gray-800 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40';
+        botonSubir.title = 'Subir nivel';
+        botonSubir.setAttribute('aria-label', `Subir ${campo?.label || campoId}`);
+        botonSubir.disabled = indice === 0;
+        botonSubir.innerHTML = '<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
+        botonSubir.addEventListener('click', () => moverFilaReporte(indice, -1));
+
+        const botonBajar = document.createElement('button');
+        botonBajar.type = 'button';
+        botonBajar.className = botonSubir.className;
+        botonBajar.title = 'Bajar nivel';
+        botonBajar.setAttribute('aria-label', `Bajar ${campo?.label || campoId}`);
+        botonBajar.disabled = indice === filasJerarquiaReporte.length - 1;
+        botonBajar.innerHTML = '<i class="fa-solid fa-arrow-down" aria-hidden="true"></i>';
+        botonBajar.addEventListener('click', () => moverFilaReporte(indice, 1));
+
+        const botonEliminar = document.createElement('button');
+        botonEliminar.type = 'button';
+        botonEliminar.className = 'min-h-10 min-w-10 rounded-lg border border-red-300 bg-white text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40';
+        botonEliminar.title = 'Quitar nivel';
+        botonEliminar.setAttribute('aria-label', `Quitar ${campo?.label || campoId}`);
+        botonEliminar.disabled = filasJerarquiaReporte.length === 1;
+        botonEliminar.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        botonEliminar.addEventListener('click', () => quitarFilaReporte(indice));
+        elemento.append(botonSubir, botonBajar, botonEliminar);
+        return elemento;
     });
+    lista.replaceChildren(...elementos);
+}
+
+function agregarFilaReporte() {
+    const campo = document.getElementById('repCampoFilaNuevo').value;
+    if (!campo || filasJerarquiaReporte.includes(campo)) return;
+    filasJerarquiaReporte.push(campo);
+    renderizarFilasJerarquiaReporte();
+    normalizarDimensionesReporte();
+}
+
+function moverFilaReporte(indice, direccion) {
+    const destino = indice + direccion;
+    if (indice < 0 || destino < 0 || destino >= filasJerarquiaReporte.length) return;
+    [filasJerarquiaReporte[indice], filasJerarquiaReporte[destino]] =
+        [filasJerarquiaReporte[destino], filasJerarquiaReporte[indice]];
+    renderizarFilasJerarquiaReporte();
+}
+
+function quitarFilaReporte(indice) {
+    if (filasJerarquiaReporte.length <= 1) return;
+    filasJerarquiaReporte.splice(indice, 1);
+    renderizarFilasJerarquiaReporte();
+    normalizarDimensionesReporte();
+}
+
+function opcionesCampoFiltroReporte(campoSeleccionado) {
+    return obtenerCamposDisponiblesReporte().map(campo => {
+        const opcion = new Option(campo.label, campo.id);
+        opcion.selected = campo.id === campoSeleccionado;
+        return opcion;
+    });
+}
+
+function crearFilaFiltroReporte(filtro = {}) {
+    const fila = document.createElement('div');
+    fila.className = 'grid grid-cols-1 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2 sm:grid-cols-[minmax(10rem,1.4fr)_minmax(8rem,1fr)_minmax(10rem,1.4fr)_auto]';
+
+    const campo = document.createElement('select');
+    campo.className = 'min-w-0 rounded-lg border border-gray-300 bg-white p-2.5 text-base sm:text-sm';
+    campo.setAttribute('aria-label', 'Campo del filtro');
+    campo.replaceChildren(...opcionesCampoFiltroReporte(filtro.campo));
+
+    const operador = document.createElement('select');
+    operador.className = 'min-w-0 rounded-lg border border-gray-300 bg-white p-2.5 text-base sm:text-sm';
+    operador.setAttribute('aria-label', 'Operador del filtro');
+    operador.replaceChildren(
+        new Option('Es igual a', 'igual'),
+        new Option('Contiene', 'contiene'),
+        new Option('Es distinto de', 'distinto')
+    );
+    operador.value = filtro.operador || 'igual';
+
+    const valor = document.createElement('input');
+    valor.type = 'text';
+    valor.className = 'min-w-0 rounded-lg border border-gray-300 bg-white p-2.5 text-base sm:text-sm';
+    valor.placeholder = 'Valor a buscar';
+    valor.maxLength = 200;
+    valor.setAttribute('aria-label', 'Valor del filtro');
+    valor.value = filtro.valor || '';
+
+    const quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.className = 'min-h-11 rounded-lg border border-red-300 bg-white px-3 text-sm font-bold text-red-800 hover:bg-red-50';
+    quitar.innerHTML = '<i class="fa-solid fa-trash mr-1" aria-hidden="true"></i> Quitar';
+    quitar.addEventListener('click', () => fila.remove());
+
+    fila.append(campo, operador, valor, quitar);
+    return fila;
+}
+
+function renderizarFiltrosReporte(filtros) {
+    const contenedor = document.getElementById('contenedorFiltrosReporte');
+    if (!contenedor) return;
+    contenedor.replaceChildren(...filtros.map(filtro => crearFilaFiltroReporte(filtro)));
+}
+
+function agregarFiltroReporte() {
+    const campo = obtenerCamposDisponiblesReporte()[0]?.id;
+    if (!campo) return;
+    document.getElementById('contenedorFiltrosReporte')
+        .append(crearFilaFiltroReporte({ campo, operador: 'igual', valor: '' }));
+}
+
+function obtenerFiltrosReporte() {
+    return Array.from(document.querySelectorAll('#contenedorFiltrosReporte > div')).map(fila => ({
+        campo: fila.querySelector('select[aria-label="Campo del filtro"]').value,
+        operador: fila.querySelector('select[aria-label="Operador del filtro"]').value,
+        valor: fila.querySelector('input[aria-label="Valor del filtro"]').value.trim()
+    }));
+}
+
+function normalizarDimensionesReporte() {
+    const selector = document.getElementById('repColumnaSelect');
+    if (!selector) return;
+    const columnaActual = selector.value;
+    const filas = new Set(filasJerarquiaReporte);
+    const campos = obtenerCamposDisponiblesReporte().filter(campo => !filas.has(campo.id));
+    selector.replaceChildren(
+        new Option('Sin columnas', ''),
+        ...campos.map(campo => new Option(campo.label, campo.id))
+    );
+    selector.value = filas.has(columnaActual) ? '' : columnaActual;
 }
 
 function obtenerCostoInscripcionReporte(inscrito) {
@@ -2986,14 +3185,14 @@ function escaparValorReporteCsv(valor) {
 }
 
 async function generarReporteGrafico() {
-    const fila = document.getElementById('repFilaSelect').value;
-    const subfila = document.getElementById('repSubfilaSelect').value;
+    const filas = obtenerFilasJerarquiaReporte();
     const columna = document.getElementById('repColumnaSelect').value;
     const metrica = document.getElementById('repValorSelect').value;
     const tipoGrafico = document.getElementById('repGraficoTipo').value;
     const soloDeudores = document.getElementById('repSoloDeudores').checked;
     const fechaDesde = document.getElementById('repFechaDesde').value;
     const fechaHasta = document.getElementById('repFechaHasta').value;
+    const filtros = obtenerFiltrosReporte();
     const divResumen = document.getElementById('contenedorResumenVariables');
     const puedeVerFinanzas = tienePermisoAdmin('verFinanzas');
     const valorConfigurado = VALORES_REPORTE.find(valor => valor.id === metrica);
@@ -3010,10 +3209,17 @@ async function generarReporteGrafico() {
         alert('No tienes permiso para consultar una o más métricas seleccionadas.');
         return;
     }
-    if (!campoIdsDisponibles.has(fila) ||
-        ![subfila, columna].filter(Boolean).every(campo => campoIdsDisponibles.has(campo))) {
+    if (!filas.length || new Set(filas).size !== filas.length ||
+        !filas.every(campo => campoIdsDisponibles.has(campo)) ||
+        ![columna].filter(Boolean).every(campo => campoIdsDisponibles.has(campo)) ||
+        (columna && filas.includes(columna))) {
         alert('Una de las dimensiones seleccionadas no está disponible con tus permisos actuales.');
         inicializarCatalogoReportes();
+        return;
+    }
+    if (filtros.some(filtro => !campoIdsDisponibles.has(filtro.campo) ||
+        !['igual', 'contiene', 'distinto'].includes(filtro.operador) || !filtro.valor)) {
+        alert('Completa cada filtro con un campo y un valor válido.');
         return;
     }
     if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
@@ -3040,9 +3246,10 @@ async function generarReporteGrafico() {
             throw new Error(`No se pudo cargar la lista de responsables: ${errorListaResponsablesAdmin}`);
         }
         let pagos = [];
-        if (valorConfigurado.financiero || fila === 'estado_financiero' || subfila === 'estado_financiero' ||
-            columna === 'estado_financiero' || fila === 'saldo_pendiente' ||
-            subfila === 'saldo_pendiente' || columna === 'saldo_pendiente' || soloDeudores) {
+        const dimensionesUsadas = [...filas, columna, ...filtros.map(filtro => filtro.campo)];
+        if (valorConfigurado.financiero ||
+            dimensionesUsadas.some(campo => ['estado_financiero', 'saldo_pendiente'].includes(campo)) ||
+            soloDeudores) {
             const resultadoPagos = await db.rpc('jc_admin_reportes_pagos_aprobados', parametrosAdminReporte);
             if (resultadoPagos.error) throw resultadoPagos.error;
             if (!Array.isArray(resultadoPagos.data)) {
@@ -3059,114 +3266,108 @@ async function generarReporteGrafico() {
 
         const grupos = new Map();
         const columnas = new Set();
+        const registrosPorColumna = new Map();
         const inscritosFiltrados = inscritos.filter(inscrito => {
             const fechaRegistro = obtenerFechaRegistroISO(inscrito.created_at);
             if (fechaDesde && (!fechaRegistro || fechaRegistro < fechaDesde)) return false;
             if (fechaHasta && (!fechaRegistro || fechaRegistro > fechaHasta)) return false;
-            if (!soloDeudores) return true;
-            const abonado = (pagosPorInscrito.get(inscrito.id) || [])
-                .reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
-            return obtenerCostoInscripcionReporte(inscrito) - abonado > 0;
+            if (soloDeudores) {
+                const abonado = (pagosPorInscrito.get(inscrito.id) || [])
+                    .reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
+                if (obtenerCostoInscripcionReporte(inscrito) - abonado <= 0) return false;
+            }
+            return filtros.every(filtro => {
+                const valorCampo = String(obtenerValorCampoReporte(inscrito, filtro.campo, pagosPorInscrito))
+                    .trim().toLocaleLowerCase('es');
+                const valorFiltro = filtro.valor.toLocaleLowerCase('es');
+                if (filtro.operador === 'contiene') return valorCampo.includes(valorFiltro);
+                if (filtro.operador === 'distinto') return valorCampo !== valorFiltro;
+                return valorCampo === valorFiltro;
+            });
         });
         inscritosFiltrados.forEach(inscrito => {
-            const nombreFila = obtenerValorCampoReporte(inscrito, fila, pagosPorInscrito);
-            const nombreSubfila = subfila
-                ? obtenerValorCampoReporte(inscrito, subfila, pagosPorInscrito)
-                : '';
+            const valoresFila = filas.map(campo =>
+                String(obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) ?? '')
+            );
             const nombreColumna = columna
-                ? obtenerValorCampoReporte(inscrito, columna, pagosPorInscrito)
+                ? String(obtenerValorCampoReporte(inscrito, columna, pagosPorInscrito) ?? '')
                 : 'Total';
-            const claveFila = JSON.stringify([nombreFila, nombreSubfila]);
-            columnas.add(nombreColumna);
-            if (!grupos.has(claveFila)) grupos.set(claveFila, {
-                principal: nombreFila,
-                secundaria: nombreSubfila,
-                registros: [],
-                columnas: new Map()
-            });
-            const gruposFila = grupos.get(claveFila);
-            gruposFila.registros.push(inscrito);
-            const celdasFila = gruposFila.columnas;
-            if (!celdasFila.has(nombreColumna)) celdasFila.set(nombreColumna, []);
-            celdasFila.get(nombreColumna).push(inscrito);
+            const registrosColumna = registrosPorColumna.get(nombreColumna) || [];
+            registrosColumna.push(inscrito);
+            registrosPorColumna.set(nombreColumna, registrosColumna);
+            if (columna) columnas.add(nombreColumna);
+            for (let nivel = 1; nivel <= valoresFila.length; nivel++) {
+                const valores = valoresFila.slice(0, nivel);
+                const claveFila = JSON.stringify(valores);
+                if (!grupos.has(claveFila)) {
+                    grupos.set(claveFila, {
+                        valores,
+                        nivel,
+                        registros: [],
+                        columnas: new Map()
+                    });
+                }
+                const grupo = grupos.get(claveFila);
+                grupo.registros.push(inscrito);
+                if (!grupo.columnas.has(nombreColumna)) grupo.columnas.set(nombreColumna, []);
+                grupo.columnas.get(nombreColumna).push(inscrito);
+            }
         });
 
-        const filasOrdenadas = [...grupos.entries()].sort(([, a], [, b]) =>
-            a.principal.localeCompare(b.principal, 'es') ||
-            a.secundaria.localeCompare(b.secundaria, 'es')
-        );
-        const columnasOrdenadas = [...columnas].sort((a, b) => a.localeCompare(b, 'es'));
-        const registrosPorColumna = new Map(columnasOrdenadas.map(nombre => [nombre, []]));
-        const filasPorGrupoPrincipal = new Map();
-        const resumenPorFila = new Map();
-        const matriz = new Map();
-        filasOrdenadas.forEach(([claveFila, grupo]) => {
-            const valoresFila = new Map();
-            columnasOrdenadas.forEach(nombreColumna => {
-                const registros = grupo.columnas.get(nombreColumna) || [];
-                const valor = resumirGrupoReporte(registros, metrica, pagosPorInscrito);
-                valoresFila.set(nombreColumna, valor);
-                registrosPorColumna.get(nombreColumna).push(...registros);
-            });
-            matriz.set(claveFila, valoresFila);
-            resumenPorFila.set(claveFila, resumirGrupoReporte(grupo.registros, metrica, pagosPorInscrito));
-            if (!filasPorGrupoPrincipal.has(grupo.principal)) filasPorGrupoPrincipal.set(grupo.principal, []);
-            filasPorGrupoPrincipal.get(grupo.principal).push(grupo);
+        const filasOrdenadas = [...grupos.entries()].sort(([, a], [, b]) => {
+            const nivelesComunes = Math.min(a.valores.length, b.valores.length);
+            for (let nivel = 0; nivel < nivelesComunes; nivel++) {
+                const comparacion = a.valores[nivel].localeCompare(b.valores[nivel], 'es');
+                if (comparacion) return comparacion;
+            }
+            return a.nivel - b.nivel;
         });
-
+        const columnasOrdenadas = columna
+            ? [...columnas].sort((a, b) => a.localeCompare(b, 'es'))
+            : [];
+        const columnasGrafico = columna ? columnasOrdenadas : ['Total'];
         const totalPorColumna = new Map(columnasOrdenadas.map(nombre => [
             nombre,
             resumirGrupoReporte(registrosPorColumna.get(nombre), metrica, pagosPorInscrito)
         ]));
         const totalGeneral = resumirGrupoReporte(inscritosFiltrados, metrica, pagosPorInscrito);
-        const nombreFila = camposDisponibles.find(campo => campo.id === fila)?.label || 'Filas';
-        const nombreSubfila = camposDisponibles.find(campo => campo.id === subfila)?.label || 'Subfilas';
+        const nombresFilas = filas.map(id =>
+            camposDisponibles.find(campo => campo.id === id)?.label || id
+        );
         const nombreColumna = camposDisponibles.find(campo => campo.id === columna)?.label || 'Total';
         let html = `<table class="w-full text-left border-collapse my-2 min-w-max">
             <thead class="bg-gray-100 text-gray-700"><tr>
-                <th class="p-2 border">${escaparHtmlReporte(nombreFila)}</th>
-                ${subfila ? `<th class="p-2 border">${escaparHtmlReporte(nombreSubfila)}</th>` : ''}
+                ${nombresFilas.map(nombre => `<th class="p-2 border">${escaparHtmlReporte(nombre)}</th>`).join('')}
                 ${columnasOrdenadas.map(nombre => `<th class="p-2 border text-right">${escaparHtmlReporte(nombre)}</th>`).join('')}
                 <th class="p-2 border text-right bg-indigo-50">Total</th>
             </tr></thead><tbody>`;
 
-        const principalesVistos = new Set();
         const filasCsv = [];
         filasOrdenadas.forEach(([claveFila, grupo]) => {
-            const esNuevaPrincipal = !principalesVistos.has(grupo.principal);
-            principalesVistos.add(grupo.principal);
-            const valoresCsv = [grupo.principal];
-            if (subfila) valoresCsv.push(grupo.secundaria || 'Sin especificar / vacío');
-            html += `<tr><th class="p-2 border text-left font-bold text-indigo-950">${esNuevaPrincipal ? escaparHtmlReporte(grupo.principal) : ''}</th>`;
-            if (subfila) {
-                html += `<td class="p-2 border ${grupo.secundaria ? 'pl-6 text-gray-700' : 'font-semibold'}">${escaparHtmlReporte(grupo.secundaria || 'Sin especificar / vacío')}</td>`;
+            const esSubtotal = grupo.nivel < filas.length;
+            const claseFila = esSubtotal ? 'bg-indigo-50/60 font-bold' : '';
+            const valoresCsv = [...grupo.valores, ...Array(filas.length - grupo.nivel).fill('')];
+            html += `<tr class="${claseFila}">`;
+            grupo.valores.forEach((valor, indice) => {
+                html += `<td class="p-2 border ${indice === grupo.nivel - 1 ? 'text-indigo-950' : 'text-gray-600'}">${escaparHtmlReporte(valor)}</td>`;
+            });
+            for (let nivel = grupo.nivel; nivel < filas.length; nivel++) {
+                html += '<td class="p-2 border"></td>';
             }
             columnasOrdenadas.forEach(columnaActual => {
-                const valor = matriz.get(claveFila).get(columnaActual);
+                const registros = grupo.columnas.get(columnaActual) || [];
+                const valor = resumirGrupoReporte(registros, metrica, pagosPorInscrito);
                 valoresCsv.push(formatearMetricaCsvReporte(valor, metrica));
                 html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(valor, metrica)}</td>`;
             });
-            const totalFila = resumenPorFila.get(claveFila);
+            const totalFila = resumirGrupoReporte(grupo.registros, metrica, pagosPorInscrito);
             valoresCsv.push(formatearMetricaCsvReporte(totalFila, metrica));
             filasCsv.push(valoresCsv);
             html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'} font-bold bg-indigo-50">${formatearMetricaReporte(totalFila, metrica)}</td></tr>`;
-            const gruposPrincipal = filasPorGrupoPrincipal.get(grupo.principal);
-            const indiceGrupo = gruposPrincipal.indexOf(grupo);
-            if (subfila && indiceGrupo === gruposPrincipal.length - 1) {
-                html += `<tr class="bg-indigo-50/50 font-bold"><td class="p-2 border text-right" colspan="2">Total ${escaparHtmlReporte(grupo.principal)}</td>`;
-                columnasOrdenadas.forEach(nombreColumnaActual => {
-                    const registros = gruposPrincipal.flatMap(item => item.columnas.get(nombreColumnaActual) || []);
-                    html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(resumirGrupoReporte(registros, metrica, pagosPorInscrito), metrica)}</td>`;
-                });
-                const registrosPrincipal = gruposPrincipal.flatMap(item => item.registros);
-                html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(resumirGrupoReporte(registrosPrincipal, metrica, pagosPorInscrito), metrica)}</td></tr>`;
-            }
         });
 
-        html += `<tr class="bg-gray-100 font-extrabold"><th class="p-2 border text-left">Total general</th>`;
-        if (subfila) html += '<th class="p-2 border"></th>';
-        const filaTotalCsv = ['Total general'];
-        if (subfila) filaTotalCsv.push('');
+        html += `<tr class="bg-gray-100 font-extrabold"><th class="p-2 border text-left" colspan="${filas.length}">Total general</th>`;
+        const filaTotalCsv = ['Total general', ...Array(filas.length - 1).fill('')];
         columnasOrdenadas.forEach(columnaActual => {
             const valor = totalPorColumna.get(columnaActual);
             filaTotalCsv.push(formatearMetricaCsvReporte(valor, metrica));
@@ -3178,12 +3379,16 @@ async function generarReporteGrafico() {
         const filtrosFecha = fechaDesde || fechaHasta
             ? ` · registro: ${fechaDesde || 'inicio'} a ${fechaHasta || 'hoy'}`
             : '';
-        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha} · ${filasOrdenadas.length} grupos${subfila ? ` · subfilas: ${escaparHtmlReporte(nombreSubfila)}` : ''}${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
+        const filtrosResumen = filtros.map(filtro => {
+            const campo = camposDisponibles.find(item => item.id === filtro.campo)?.label || filtro.campo;
+            const operador = { igual: '=', contiene: 'contiene', distinto: '≠' }[filtro.operador];
+            return `${campo} ${operador} "${filtro.valor}"`;
+        }).join(' · ');
+        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha}${filtrosResumen ? ` · filtros: ${escaparHtmlReporte(filtrosResumen)}` : ''} · ${filasOrdenadas.length} grupos jerárquicos${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
         divResumen.innerHTML = html;
         reporteCsvActual = {
             encabezados: [
-                nombreFila,
-                ...(subfila ? [nombreSubfila] : []),
+                ...nombresFilas,
                 ...columnasOrdenadas,
                 'Total'
             ],
@@ -3193,22 +3398,25 @@ async function generarReporteGrafico() {
 
         if (instanciaGrafico) instanciaGrafico.destroy();
         const colores = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#64748b'];
-        const etiquetasGrafico = filasOrdenadas.map(([, grupo]) =>
-            subfila ? `${grupo.principal} / ${grupo.secundaria || 'Sin especificar'}` : grupo.principal
-        );
+        const filasGrafico = filasOrdenadas.filter(([, grupo]) => grupo.nivel === filas.length);
+        const etiquetasGrafico = filasGrafico.map(([, grupo]) => grupo.valores.join(' / '));
         const datasets = tipoGrafico === 'pie' || tipoGrafico === 'doughnut'
             ? [{
                 label: valorConfigurado.label,
-                data: filasOrdenadas.map(([clave]) => metrica === 'nombres_personas'
+                data: filasGrafico.map(([clave]) => metrica === 'nombres_personas'
                     ? grupos.get(clave).registros.length
-                    : resumenPorFila.get(clave)),
-                backgroundColor: filasOrdenadas.map((_, indice) => colores[indice % colores.length])
+                    : resumirGrupoReporte(grupos.get(clave).registros, metrica, pagosPorInscrito)),
+                backgroundColor: filasGrafico.map((_, indice) => colores[indice % colores.length])
             }]
-            : columnasOrdenadas.map((nombre, indice) => ({
+            : columnasGrafico.map((nombre, indice) => ({
                 label: nombre,
-                data: filasOrdenadas.map(([clave]) => metrica === 'nombres_personas'
-                    ? (grupos.get(clave).columnas.get(nombre) || []).length
-                    : matriz.get(clave).get(nombre)),
+                data: filasGrafico.map(([clave]) => {
+                    const grupo = grupos.get(clave);
+                    const registros = columna ? grupo.columnas.get(nombre) || [] : grupo.registros;
+                    return metrica === 'nombres_personas'
+                        ? registros.length
+                        : resumirGrupoReporte(registros, metrica, pagosPorInscrito);
+                }),
                 backgroundColor: colores[indice % colores.length],
                 borderColor: colores[indice % colores.length],
                 borderWidth: tipoGrafico === 'line' ? 2 : 0,
