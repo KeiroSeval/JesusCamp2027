@@ -308,7 +308,7 @@ async function validarCupoCamaPortal(mostrarAlerta = true) {
             return false;
         }
         estado.textContent = data.configurada
-            ? `Camas ocupadas: ${ocupadasTrasCambio} de ${data.capacidad}.`
+            ? `Camas restantes tras esta solicitud: ${Math.max(0, Number(data.capacidad) - ocupadasTrasCambio)} de ${data.capacidad} (ocupadas: ${ocupadasTrasCambio}).`
             : 'La capacidad de camas aún no está configurada; la solicitud podrá continuar sin límite.';
         if (data.pago_completo_obligatorio) {
             estado.textContent += ' La inscripción solo se confirmará cuando administración apruebe el pago completo.';

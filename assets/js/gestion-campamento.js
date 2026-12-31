@@ -124,7 +124,7 @@ async function validarSeleccionCamaAdmin() {
             return;
         }
         mostrarEstadoCamasInscripcion(estado.configurada
-            ? `Camas ocupadas: ${ocupadas} de ${capacidad}.`
+            ? `Camas restantes: ${Math.max(0, Number(capacidad) - Number(ocupadas))} de ${capacidad} (ocupadas: ${ocupadas}).`
             : 'No se configuró la capacidad de camas; se permitirá continuar sin límite hasta configurarla.');
         configurarPagoCompletoCama(!!estado.pago_completo_obligatorio, categoria);
     } catch (error) {
@@ -185,7 +185,7 @@ async function validarCupoCamaEdicion() {
             return false;
         }
         estado.textContent = data?.configurada
-            ? `Camas ocupadas tras el cambio: ${ocupadas} de ${data.capacidad}.`
+            ? `Camas restantes tras el cambio: ${Math.max(0, Number(data.capacidad) - ocupadas)} de ${data.capacidad} (ocupadas: ${ocupadas}).`
             : 'La capacidad de camas aún no está configurada.';
         if (data?.pago_completo_obligatorio) {
             estado.textContent += ' La categoría requiere que el pago aprobado cubra el precio completo.';
@@ -215,7 +215,7 @@ async function cargarConfiguracionCamas() {
         mujeres.value = datos.configurada ? datos.camas_mujeres : '';
         pagoCompleto.checked = !!datos.pago_completo_obligatorio;
         estado.textContent = datos.configurada
-            ? `${datos.gestion_nombre}: varones ${datos.ocupadas_varones}/${datos.camas_varones} camas ocupadas; mujeres ${datos.ocupadas_mujeres}/${datos.camas_mujeres}.`
+            ? `${datos.gestion_nombre}: varones ${Math.max(0, Number(datos.camas_varones) - Number(datos.ocupadas_varones))} camas restantes (${datos.ocupadas_varones}/${datos.camas_varones} ocupadas); mujeres ${Math.max(0, Number(datos.camas_mujeres) - Number(datos.ocupadas_mujeres))} restantes (${datos.ocupadas_mujeres}/${datos.camas_mujeres} ocupadas).`
             : `${datos.gestion_nombre}: aún no hay capacidades configuradas; las inscripciones con cama estarán sin límite.`;
         estado.classList.remove('text-red-600');
         estado.classList.add('text-amber-900');
