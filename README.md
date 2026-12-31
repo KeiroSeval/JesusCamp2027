@@ -60,12 +60,19 @@ por categoría con cama, el desglose por responsable asignado y la descarga CSV.
 Las consultas del reporte usan funciones RPC que validan `reportesVer`,
 `inscritosVer`, `reportesCamas`, `reportesResponsables` y `verFinanzas`, y
 limitan los datos identificables, de camas, responsables y pagos que devuelve
-cada una. `reportesCrear` y `reportesExportar` controlan las acciones de
-guardar plantillas y descargar CSV en el panel; exportar no constituye una
-barrera de acceso a datos distinta de los permisos para consultar el reporte.
-Para activar las funciones y el listado de responsables, aplica
+cada una. Las plantillas se guardan en Supabase y son compartidas: `reportesVer`
+permite consultarlas y `reportesCrear` permite guardarlas y eliminarlas. Quien
+solo tenga `reportesVer` puede cargar las plantillas, pero no modificarlas.
+`reportesExportar` controla la descarga CSV en el panel; exportar no constituye
+una barrera de acceso a datos distinta de los permisos para consultar el
+reporte. Para activar las funciones de consulta y el listado de responsables,
+aplica
 `database/migrations/20261230_jc_permisos_reportes.sql` después de
-`20261214_jc_responsables_administrativos.sql`.
+`20261214_jc_responsables_administrativos.sql`; luego aplica
+`database/migrations/20261230_jc_plantillas_reportes_compartidas.sql` para
+habilitar el guardado y borrado compartido de plantillas. Los usuarios con
+permiso de edición pueden importar a Supabase las plantillas antiguas que
+todavía tengan guardadas en su navegador.
 El reporte de camas cuenta inscritos cuya categoría tiene `incluye_cama`; no
 representa inventario físico ni preinscripciones pendientes. El reporte por
 administrador usa `responsable_staff_id`, que es la asignación actual de

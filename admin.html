@@ -1245,14 +1245,28 @@
                             <div class="flex flex-col sm:flex-row justify-between items-center gap-2 pt-2">
                                 <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                     <select id="selReportePlantillas" onchange="cargarPlantillaReporte(this.value)"
-                                        class="p-2 border rounded-xl text-sm bg-white font-bold text-emerald-800">
-                                        <option value="">-- Cargar plantilla --</option>
+                                        class="p-2 border rounded-xl text-sm bg-white font-bold text-emerald-800 w-full sm:w-auto">
+                                        <option value="">-- Plantillas compartidas --</option>
                                     </select>
-                                    <input type="text" id="txtNombrePlantilla" placeholder="Nombre de plantilla"
-                                        class="p-2 border rounded-xl text-sm w-full sm:w-48">
-                                    <button id="btnGuardarPlantillaReporte" type="button" onclick="guardarPlantillaReporte()"
-                                        class="bg-gray-900 hover:bg-black text-yellow-300 font-bold px-4 py-2 rounded-xl text-sm transition whitespace-nowrap">
-                                        <i class="fa-solid fa-bookmark mr-1"></i> Guardar configuración
+                                    <button id="btnActualizarPlantillasReporte" type="button" onclick="cargarPlantillasSelect()"
+                                        class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-3 py-2 rounded-xl text-sm transition">
+                                        <i class="fa-solid fa-rotate mr-1"></i> Actualizar lista
+                                    </button>
+                                    <div id="accionesEditarPlantillasReporte" class="flex flex-wrap items-center gap-2">
+                                        <input type="text" id="txtNombrePlantilla" maxlength="80" placeholder="Nombre de plantilla"
+                                            class="p-2 border rounded-xl text-sm w-full sm:w-48">
+                                        <button id="btnGuardarPlantillaReporte" type="button" onclick="guardarPlantillaReporte()"
+                                            class="bg-gray-900 hover:bg-black text-yellow-300 font-bold px-4 py-2 rounded-xl text-sm transition whitespace-nowrap">
+                                            <i class="fa-solid fa-bookmark mr-1"></i> Guardar para todos
+                                        </button>
+                                    </div>
+                                    <button id="btnEliminarPlantillaReporte" type="button" onclick="eliminarPlantillaReporte()"
+                                        class="hidden bg-red-700 hover:bg-red-800 text-white font-bold px-3 py-2 rounded-xl text-sm transition">
+                                        <i class="fa-solid fa-trash mr-1"></i> Eliminar
+                                    </button>
+                                    <button id="btnImportarPlantillasLocalesReporte" type="button" onclick="importarPlantillasLocalesReporte()"
+                                        class="hidden bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3 py-2 rounded-xl text-sm transition">
+                                        <i class="fa-solid fa-file-import mr-1"></i> Importar locales
                                     </button>
                                 </div>
                                 <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -1266,6 +1280,9 @@
                                     </button>
                                 </div>
                             </div>
+                            <p id="estadoPlantillasReporte" class="text-xs text-gray-600" role="status" aria-live="polite">
+                                Las plantillas son compartidas; actualiza la lista para ver cambios recientes de otros administradores.
+                            </p>
                         </div>
 
                         <div id="contenedorResumenVariables" class="overflow-x-auto text-xs">
@@ -1394,9 +1411,9 @@
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permEgresosEliminar"> Eliminar Egresos</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
-                                            id="permReportesVer"> Ver Reportes</label>
+                                            id="permReportesVer"> Ver reportes y plantillas (solo lectura)</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
-                                            id="permReportesCrear"> Guardar plantillas de reportes</label>
+                                            id="permReportesCrear"> Administrar plantillas compartidas (guardar y eliminar)</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permReportesCamas"> Reportes de inscritos con cama</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"

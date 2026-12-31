@@ -131,6 +131,8 @@ let sugerenciasAdminGlobal = [];
 let accionPendienteProtegida = null;
 let instanciaGrafico = null;
 let reporteCsvActual = null;
+let plantillasReportesCompartidas = [];
+let plantillasReportesCargadas = false;
 let importacionInscritosPendiente = [];
 const CAMPOS_IMPORTABLES_INSCRITOS = [
     'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
@@ -1249,6 +1251,7 @@ function cambiarPestana(tab) {
     btnActivo.setAttribute('aria-current', 'page');
     contenidoActivo.classList.remove('hidden');
     document.getElementById('dashboardCards')?.classList.toggle('hidden', tab !== 'solicitudes');
+    if (tab === 'reportes') cargarPlantillasSelect();
     if (tab === 'competencias') {
         const submenu = document.getElementById('submenuCompetencias');
         submenu?.classList.remove('hidden');
@@ -1753,6 +1756,10 @@ async function guardarRol(e) {
         reglas: document.getElementById('permReglas').checked,
     };
 
+    if (permisos.reportesCrear && !permisos.reportesVer) {
+        return alert('Para administrar plantillas compartidas también debes habilitar la lectura de reportes.');
+    }
+
     const payload = { nombre, permisos };
 
     let resultado;
@@ -1897,7 +1904,7 @@ async function completarInicioSesionAdmin(admin, passwordHash, globalUserId) {
         .find(boton => getComputedStyle(boton).display !== 'none');
     if (primeraPestanaDisponible) cambiarPestana(primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase());
     inicializarCatalogoReportes();
-    cargarPlantillasSelect();
+    await cargarPlantillasSelect();
     await registrarLogAuditoria('Inicio de Sesión', 'Acceso', 'El administrador ingresó al sistema.');
 }
 
@@ -2451,12 +2458,51 @@ async function restablecerContrasenaInscrito(inscritoId) {
     return true;
 }
 
-function guardarPlantillaReporte() {
+function parametrosAdminPlantillasReporte() {
+    return {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion
+    };
+}
+
+function leerPlantillasLocalesReporte() {
+    const guardado = localStorage.getItem('jc2027_plantillas_reportes');
+    if (!guardado) return {};
+    const plantillas = JSON.parse(guardado);
+    if (!plantillas || typeof plantillas !== 'object' || Array.isArray(plantillas)) {
+        throw new Error('Las plantillas antiguas de este navegador tienen un formato inválido.');
+    }
+    return plantillas;
+}
+
+function actualizarControlesPlantillaReporte() {
+    const puedeEditar = tienePermisoAdmin('reportesCrear');
+    const plantillaSeleccionada = document.getElementById('selReportePlantillas')?.value;
+    document.getElementById('accionesEditarPlantillasReporte')
+        ?.classList.toggle('hidden', !puedeEditar);
+    document.getElementById('btnGuardarPlantillaReporte')
+        ?.classList.toggle('hidden', !puedeEditar);
+    document.getElementById('btnEliminarPlantillaReporte')
+        ?.classList.toggle('hidden', !puedeEditar || !plantillaSeleccionada);
+}
+
+async function guardarPlantillaReporte() {
     if (!tienePermisoAdmin('reportesVer') || !tienePermisoAdmin('reportesCrear')) {
         return alert('No tienes permiso para guardar plantillas de reportes.');
     }
+    if (!plantillasReportesCargadas) {
+        return alert('Actualiza la lista de plantillas antes de guardar.');
+    }
     const nombre = document.getElementById('txtNombrePlantilla').value.trim();
     if (!nombre) return alert('Ingresa un nombre para identificar la plantilla.');
+    if (nombre.length > 80) return alert('El nombre no puede superar 80 caracteres.');
+
+    const existente = plantillasReportesCompartidas.find(plantilla =>
+        plantilla.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es')
+    );
+    if (existente && !confirm(`Ya existe una plantilla llamada "${existente.nombre}". ¿Deseas actualizarla para todos?`)) {
+        return;
+    }
 
     const config = {
         fila: document.getElementById('repFilaSelect').value,
@@ -2469,34 +2515,124 @@ function guardarPlantillaReporte() {
         fechaHasta: document.getElementById('repFechaHasta').value
     };
 
-    let plantillas = JSON.parse(localStorage.getItem('jc2027_plantillas_reportes') || '{}');
-    plantillas[nombre] = config;
-    localStorage.setItem('jc2027_plantillas_reportes', JSON.stringify(plantillas));
-
-    alert(`Plantilla "${nombre}" guardada con éxito.`);
-    document.getElementById('txtNombrePlantilla').value = '';
-    cargarPlantillasSelect();
+    const boton = document.getElementById('btnGuardarPlantillaReporte');
+    boton.disabled = true;
+    try {
+        const { data, error } = await db.rpc('jc_admin_reportes_plantilla_guardar', {
+            ...parametrosAdminPlantillasReporte(),
+            p_nombre: nombre,
+            p_configuracion: config
+        });
+        if (error) {
+            console.error('Error guardando plantilla compartida:', error);
+            return alert(`No se pudo guardar la plantilla: ${error.message}`);
+        }
+        if (typeof data !== 'string') {
+            throw new Error('La base de datos no devolvió el identificador de la plantilla guardada.');
+        }
+        await cargarPlantillasSelect();
+        document.getElementById('selReportePlantillas').value = data;
+        actualizarControlesPlantillaReporte();
+        document.getElementById('txtNombrePlantilla').value = '';
+        alert(`Plantilla "${nombre}" guardada para todos los usuarios con acceso a reportes.`);
+    } catch (error) {
+        console.error('Error inesperado guardando plantilla compartida:', error);
+        alert(`No se pudo guardar la plantilla: ${error.message}`);
+    } finally {
+        boton.disabled = false;
+    }
 }
 
-function cargarPlantillasSelect() {
+async function cargarPlantillasSelect() {
     const select = document.getElementById('selReportePlantillas');
-    if (!select) return;
+    if (!select || !tienePermisoAdmin('reportesVer')) return;
 
-    const plantillas = JSON.parse(localStorage.getItem('jc2027_plantillas_reportes') || '{}');
-    select.innerHTML = '<option value="">-- Cargar Plantilla --</option>';
+    plantillasReportesCargadas = false;
+    const estado = document.getElementById('estadoPlantillasReporte');
+    const seleccionAnterior = select.value;
+    if (estado) estado.textContent = 'Actualizando plantillas compartidas…';
+    let resultado;
+    try {
+        resultado = await db.rpc(
+            'jc_admin_reportes_plantillas_listar',
+            parametrosAdminPlantillasReporte()
+        );
+    } catch (error) {
+        console.error('Error inesperado cargando plantillas compartidas:', error);
+        if (estado) estado.textContent = `No se pudieron cargar las plantillas: ${error.message}`;
+        return false;
+    }
+    const { data, error } = resultado;
+    if (error) {
+        console.error('Error cargando plantillas compartidas:', error);
+        if (estado) estado.textContent = `No se pudieron cargar las plantillas: ${error.message}`;
+        return false;
+    }
+    if (!Array.isArray(data) || data.some(plantilla =>
+        !plantilla || typeof plantilla.id !== 'string' ||
+        typeof plantilla.nombre !== 'string' ||
+        !plantilla.configuracion || typeof plantilla.configuracion !== 'object' ||
+        Array.isArray(plantilla.configuracion)
+    )) {
+        const mensaje = 'La base de datos devolvió una lista de plantillas inválida.';
+        console.error(mensaje, data);
+        if (estado) estado.textContent = mensaje;
+        return false;
+    }
 
-    Object.keys(plantillas).forEach(p => {
-        select.innerHTML += `<option value="${escaparHtmlReporte(p)}">${escaparHtmlReporte(p)}</option>`;
-    });
+    plantillasReportesCompartidas = data;
+    plantillasReportesCargadas = true;
+    const opciones = [new Option('-- Plantillas compartidas --', '')];
+    data.forEach(plantilla => opciones.push(new Option(plantilla.nombre, plantilla.id)));
+    select.replaceChildren(...opciones);
+    if (data.some(plantilla => plantilla.id === seleccionAnterior)) {
+        select.value = seleccionAnterior;
+    }
+    let cantidadLocal = 0;
+    let errorLocal = '';
+    try {
+        cantidadLocal = Object.keys(leerPlantillasLocalesReporte()).length;
+    } catch (errorLectura) {
+        console.error('No se pudieron leer las plantillas antiguas de este navegador:', errorLectura);
+        errorLocal = ' No se pudieron leer las plantillas antiguas de este navegador.';
+    }
+    if (estado) {
+        estado.textContent = `${data.length} plantilla(s) compartida(s).${errorLocal}` +
+            (cantidadLocal ? ` Hay ${cantidadLocal} plantilla(s) locales pendientes de importar.` : '');
+    }
+    document.getElementById('btnImportarPlantillasLocalesReporte')
+        ?.classList.toggle('hidden', !tienePermisoAdmin('reportesCrear') || !cantidadLocal);
+    actualizarControlesPlantillaReporte();
+    return true;
 }
 
-function cargarPlantillaReporte(nombre) {
-    if (!nombre) return;
-    const plantillas = JSON.parse(localStorage.getItem('jc2027_plantillas_reportes') || '{}');
-    const c = plantillas[nombre];
-    if (!c) return;
+async function cargarPlantillaReporte(id) {
+    actualizarControlesPlantillaReporte();
+    if (!id) return;
+    let plantilla = plantillasReportesCompartidas.find(item => item.id === id);
+    if (!plantilla) {
+        if (!await cargarPlantillasSelect()) return;
+        plantilla = plantillasReportesCompartidas.find(item => item.id === id);
+    }
+    if (!plantilla) {
+        alert('La plantilla ya no está disponible. Actualiza la lista e inténtalo de nuevo.');
+        return;
+    }
+    const c = plantilla.configuracion;
+    const camposPermitidos = new Set(obtenerCamposDisponiblesReporte().map(campo => campo.id));
+    const metricasPermitidas = VALORES_REPORTE.filter(valor =>
+        (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
+        (!valor.permiso || tienePermisoAdmin(valor.permiso))
+    );
+    if (!camposPermitidos.has(c.fila) ||
+        ![c.subfila, c.columna].filter(Boolean).every(campo => camposPermitidos.has(campo)) ||
+        !metricasPermitidas.some(valor => valor.id === c.valor) ||
+        (c.soloDeudores && !tienePermisoAdmin('verFinanzas'))) {
+        alert('Esta plantilla contiene campos que no están disponibles con tus permisos actuales.');
+        return;
+    }
 
-    document.getElementById('repFilaSelect').value = c.fila || c.variable || 'equipo';
+    document.getElementById('repFilaSelect').value = c.fila || 'equipo';
     document.getElementById('repSubfilaSelect').value = c.subfila || '';
     document.getElementById('repColumnaSelect').value = c.columna || '';
     document.getElementById('repValorSelect').value = c.valor || 'personas';
@@ -2506,7 +2642,139 @@ function cargarPlantillaReporte(nombre) {
     document.getElementById('repFechaHasta').value = c.fechaHasta || '';
     normalizarDimensionesReporte('plantilla');
 
-    generarReporteGrafico();
+    await generarReporteGrafico();
+}
+
+async function eliminarPlantillaReporte() {
+    if (!tienePermisoAdmin('reportesVer') || !tienePermisoAdmin('reportesCrear')) {
+        return alert('No tienes permiso para eliminar plantillas de reportes.');
+    }
+    if (!plantillasReportesCargadas) {
+        return alert('Actualiza la lista de plantillas antes de eliminar.');
+    }
+    const select = document.getElementById('selReportePlantillas');
+    const id = select.value;
+    const plantilla = plantillasReportesCompartidas.find(item => item.id === id);
+    if (!plantilla) return alert('Selecciona una plantilla compartida para eliminar.');
+    if (!confirm(`¿Eliminar "${plantilla.nombre}" para todos los usuarios?`)) return;
+
+    const boton = document.getElementById('btnEliminarPlantillaReporte');
+    boton.disabled = true;
+    try {
+        const { error } = await db.rpc('jc_admin_reportes_plantilla_eliminar', {
+            ...parametrosAdminPlantillasReporte(),
+            p_plantilla_id: id
+        });
+        if (error) {
+            console.error('Error eliminando plantilla compartida:', error);
+            return alert(`No se pudo eliminar la plantilla: ${error.message}`);
+        }
+        await cargarPlantillasSelect();
+        alert(`Plantilla "${plantilla.nombre}" eliminada para todos los usuarios.`);
+    } catch (error) {
+        console.error('Error inesperado eliminando plantilla compartida:', error);
+        alert(`No se pudo eliminar la plantilla: ${error.message}`);
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+function nombrePlantillaImportadaReporte(nombreOriginal, nombresExistentes) {
+    const nombreBase = String(nombreOriginal || 'Plantilla importada').trim() || 'Plantilla importada';
+    let nombre = nombreBase.slice(0, 80);
+    let numero = 1;
+    while (nombresExistentes.has(nombre.toLocaleLowerCase('es'))) {
+        const sufijo = numero === 1 ? ' (importada)' : ` (importada ${numero})`;
+        nombre = `${nombreBase.slice(0, 80 - sufijo.length).trimEnd()}${sufijo}`;
+        numero++;
+    }
+    return nombre;
+}
+
+function normalizarPlantillaLocalReporte(configuracion) {
+    if (!configuracion || typeof configuracion !== 'object' || Array.isArray(configuracion)) {
+        throw new Error('La configuración local no es válida.');
+    }
+    return {
+        fila: typeof configuracion.fila === 'string'
+            ? configuracion.fila
+            : typeof configuracion.variable === 'string' ? configuracion.variable : 'equipo',
+        subfila: typeof configuracion.subfila === 'string' ? configuracion.subfila : '',
+        columna: typeof configuracion.columna === 'string' ? configuracion.columna : '',
+        valor: typeof configuracion.valor === 'string' ? configuracion.valor : 'personas',
+        grafico: ['bar', 'line', 'pie', 'doughnut'].includes(configuracion.grafico)
+            ? configuracion.grafico : 'bar',
+        soloDeudores: !!configuracion.soloDeudores,
+        fechaDesde: typeof configuracion.fechaDesde === 'string' ? configuracion.fechaDesde : '',
+        fechaHasta: typeof configuracion.fechaHasta === 'string' ? configuracion.fechaHasta : ''
+    };
+}
+
+async function importarPlantillasLocalesReporte() {
+    if (!tienePermisoAdmin('reportesVer') || !tienePermisoAdmin('reportesCrear')) {
+        return alert('No tienes permiso para importar plantillas de reportes.');
+    }
+    if (!plantillasReportesCargadas) {
+        return alert('Actualiza la lista de plantillas antes de importar.');
+    }
+    let plantillasLocales;
+    try {
+        plantillasLocales = leerPlantillasLocalesReporte();
+    } catch (error) {
+        console.error('Error leyendo plantillas locales para importar:', error);
+        return alert(`No se pudieron leer las plantillas locales: ${error.message}`);
+    }
+    const entradas = Object.entries(plantillasLocales);
+    if (!entradas.length) return alert('No hay plantillas locales para importar.');
+    if (!confirm(`Se importarán ${entradas.length} plantilla(s) y quedarán disponibles para todos los editores. Las coincidencias se renombrarán para no sobrescribir plantillas compartidas.`)) {
+        return;
+    }
+
+    const nombresExistentes = new Set(plantillasReportesCompartidas.map(plantilla =>
+        plantilla.nombre.toLocaleLowerCase('es')
+    ));
+    const entradasPreparadas = entradas.map(([nombreOriginal, configuracion]) => {
+        const nombre = nombrePlantillaImportadaReporte(nombreOriginal, nombresExistentes);
+        nombresExistentes.add(nombre.toLocaleLowerCase('es'));
+        return { nombreOriginal, nombre, configuracion };
+    });
+    const restantes = Object.create(null);
+    let importadas = 0;
+    const errores = [];
+    for (const { nombreOriginal, nombre, configuracion } of entradasPreparadas) {
+        let config;
+        try {
+            config = normalizarPlantillaLocalReporte(configuracion);
+            const { data, error } = await db.rpc('jc_admin_reportes_plantilla_guardar', {
+                ...parametrosAdminPlantillasReporte(),
+                p_nombre: nombre,
+                p_configuracion: config
+            });
+            if (error) throw error;
+            if (typeof data !== 'string') {
+                throw new Error('La base de datos no confirmó el guardado de la plantilla.');
+            }
+            importadas++;
+        } catch (error) {
+            console.error(`No se pudo importar la plantilla local "${nombreOriginal}":`, error);
+            restantes[nombreOriginal] = configuracion;
+            errores.push(`${nombreOriginal}: ${error.message}`);
+        }
+    }
+
+    try {
+        if (Object.keys(restantes).length) {
+            localStorage.setItem('jc2027_plantillas_reportes', JSON.stringify(restantes));
+        } else {
+            localStorage.removeItem('jc2027_plantillas_reportes');
+        }
+    } catch (error) {
+        console.error('No se pudo actualizar el registro local de plantillas importadas:', error);
+        errores.push(`No se pudo actualizar el almacenamiento local: ${error.message}`);
+    }
+    await cargarPlantillasSelect();
+    alert(`Plantillas importadas: ${importadas} de ${entradas.length}.` +
+        (errores.length ? `\nPendientes o errores:\n${errores.join('\n')}` : ''));
 }
 
 function escaparHtmlReporte(valor) {
