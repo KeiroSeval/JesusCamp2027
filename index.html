@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="assets/css/portal.css">
 </head>
 
-<body class="bg-slate-100 min-h-screen text-gray-800 font-sans relative pb-16">
+<body class="bg-gray-100 min-h-screen text-gray-800 font-sans relative pb-16">
 
     <!-- NAVBAR -->
     <nav class="bg-gray-900 text-white p-4 shadow-md sticky top-0 z-50">
@@ -41,7 +41,7 @@
                     <i class="fa-solid fa-user-gear mr-1"></i> Panel Admin
                 </a>
                 <button onclick="regresarInicio()" id="btnNavInicio"
-                    class="hidden text-xs bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold px-3 py-2 rounded-lg transition shadow">
+                    class="hidden text-xs bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold px-3 py-2 rounded-lg transition shadow">
                     <i class="fa-solid fa-right-from-bracket mr-1"></i> Salir
                 </button>
             </div>
@@ -214,7 +214,7 @@
                     </div>
                 </div>
                 <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <button type="button" onclick="abrirDocumentoReglas()" class="rounded-xl bg-yellow-500 px-4 py-3 text-xs font-bold text-slate-950 shadow transition hover:bg-yellow-600">
+                    <button type="button" onclick="abrirDocumentoReglas()" class="rounded-xl bg-yellow-500 px-4 py-3 text-xs font-bold text-gray-900 shadow transition hover:bg-yellow-600">
                         <i class="fa-solid fa-eye mr-1"></i> Ver documento
                     </button>
                     <button id="btnDescargarReglas" type="button" onclick="descargarDocumentoReglas()" class="flex items-center justify-center rounded-xl bg-gray-900 px-4 py-3 text-xs font-bold text-white shadow transition hover:bg-black opacity-50 pointer-events-none">
@@ -517,7 +517,7 @@
                     <h3 class="font-bold text-gray-900">Añadir una observación</h3>
                     <p class="mt-1 text-xs text-gray-500">Puedes mantener hasta el máximo permitido de reportes pendientes. Los reportes resueltos no aparecen aquí.</p>
                     <button id="btnAbrirFormularioSugerenciaCampamentista" type="button" onclick="toggleFormularioSugerenciaCampamentista()"
-                        class="mt-4 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950">
+                        class="mt-4 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-gray-900">
                         <i class="fa-solid fa-plus mr-1"></i>Añadir reporte
                     </button>
                     <form id="formSugerenciaCampamentista" onsubmit="enviarSugerenciaCampamentista(event)" class="mt-4 hidden space-y-3">
@@ -538,7 +538,7 @@
                         <label for="campSugerenciaImagenes" class="block text-xs font-bold text-gray-600">Imágenes (máximo 3, 3 MB cada una)
                             <input id="campSugerenciaImagenes" type="file" accept="image/jpeg,image/png,image/webp" multiple class="mt-1 block w-full text-xs font-normal">
                         </label>
-                        <button id="btnEnviarSugerenciaCampamentista" type="submit" class="rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-600">
+                        <button id="btnEnviarSugerenciaCampamentista" type="submit" class="rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-gray-900 hover:bg-amber-600">
                             <i class="fa-solid fa-paper-plane mr-1"></i>Enviar observación
                         </button>
                     </form>

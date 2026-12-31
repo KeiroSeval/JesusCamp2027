@@ -13,6 +13,30 @@ function escaparHtml(valor) {
     })[caracter]);
 }
 
+function obtenerCamposDisponiblesReporte(inscritos = listaInscritosGlobal) {
+    const campos = CAMPOS_REPORTE.filter(campo =>
+        !campo.permiso || tienePermisoAdmin(campo.permiso)
+    );
+    if (!tienePermisoAdmin('inscritosVer')) return campos;
+
+    const camposPersonalizados = new Set();
+    inscritos.forEach(inscrito => {
+        Object.entries(inscrito || {}).forEach(([key, valor]) => {
+            if (CAMPOS_INSCRITOS_ESTANDAR.has(key) || key.endsWith('_id') ||
+                /(?:password|hash|token|secret|url)/i.test(key) ||
+                (valor !== null && typeof valor === 'object')) return;
+            camposPersonalizados.add(key);
+        });
+    });
+
+    camposPersonalizados.forEach(key => {
+        if (campos.some(campo => campo.id === key)) return;
+        const label = key.replace(/_/g, ' ').replace(/\b\p{L}/gu, letra => letra.toLocaleUpperCase('es'));
+        campos.push({ id: key, label, permiso: 'inscritosVer' });
+    });
+    return campos;
+}
+
 function argumentoSeguroJs(valor) {
     return encodeURIComponent(String(valor ?? ''));
 }
@@ -106,6 +130,7 @@ let cartasAdminGlobal = [];
 let sugerenciasAdminGlobal = [];
 let accionPendienteProtegida = null;
 let instanciaGrafico = null;
+let reporteCsvActual = null;
 let importacionInscritosPendiente = [];
 const CAMPOS_IMPORTABLES_INSCRITOS = [
     'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
@@ -127,28 +152,53 @@ function tienePermisoAdmin(permiso) {
 }
 
 const CAMPOS_REPORTE = [
-    { id: 'nombre_completo', label: 'Nombre de persona' },
     { id: 'equipo', label: 'Equipo' },
     { id: 'celula', label: 'Célula' },
-    { id: 'tipo_inscripcion', label: 'Tipo de inscripción' },
-    { id: 'estado_carta', label: 'Estado de carta' },
-    { id: 'talla_polera', label: 'Talla de polera' },
-    { id: 'actividad_favorita', label: 'Actividad favorita' },
+    { id: 'tipo_inscripcion', label: 'Categoría de inscripción' },
     { id: 'es_staff', label: 'Rol (staff / campamentista)' },
-    { id: 'es_menor', label: 'Edad (menor / mayor)' },
-    { id: 'rango_edad', label: 'Rango de edad' },
-    { id: 'estado_financiero', label: 'Estado financiero' },
-    { id: 'habilidad_especial', label: 'Habilidad / talento' }
+    { id: 'estado_carta', label: 'Estado de carta' },
+    { id: 'foto_perfil_estado', label: 'Foto de perfil cargada', permiso: 'inscritosVer' },
+    { id: 'documento_carta_estado', label: 'Documento de carta cargado', permiso: 'inscritosVer' },
+    { id: 'fecha_registro', label: 'Fecha de registro' },
+    { id: 'es_menor', label: 'Edad (menor / mayor)', permiso: 'inscritosVer' },
+    { id: 'rango_edad', label: 'Rango de edad', permiso: 'inscritosVer' },
+    { id: 'genero', label: 'Género', permiso: 'inscritosVer' },
+    { id: 'nombre_completo', label: 'Nombre de persona', permiso: 'inscritosVer' },
+    { id: 'ci', label: 'C.I.', permiso: 'inscritosVer' },
+    { id: 'fecha_nacimiento', label: 'Fecha de nacimiento', permiso: 'inscritosVer' },
+    { id: 'telefono', label: 'Teléfono / WhatsApp', permiso: 'inscritosVer' },
+    { id: 'talla_polera', label: 'Talla de polera', permiso: 'inscritosVer' },
+    { id: 'actividad_favorita', label: 'Actividad favorita', permiso: 'inscritosVer' },
+    { id: 'habilidad_especial', label: 'Habilidad / talento', permiso: 'inscritosVer' },
+    { id: 'sabe_nadar', label: 'Sabe nadar', permiso: 'inscritosVer' },
+    { id: 'contacto_emergencia', label: 'Contacto de emergencia', permiso: 'inscritosVer' },
+    { id: 'alergias_medicina', label: 'Alergias o medicamentos', permiso: 'inscritosVer' },
+    { id: 'tutor_nombre', label: 'Nombre del tutor', permiso: 'inscritosVer' },
+    { id: 'tutor_telefono', label: 'Teléfono del tutor', permiso: 'inscritosVer' },
+    { id: 'responsable_staff_id', label: 'Responsable administrativo', permiso: 'reportesResponsables' },
+    { id: 'incluye_cama', label: 'Categoría incluye cama', permiso: 'reportesCamas' },
+    { id: 'estado_financiero', label: 'Estado financiero', permiso: 'verFinanzas' },
+    { id: 'precio_inscripcion', label: 'Precio de inscripción (Bs)', permiso: 'verFinanzas' },
+    { id: 'saldo_pendiente', label: 'Saldo pendiente (Bs)', permiso: 'verFinanzas' }
 ];
 const VALORES_REPORTE = [
     { id: 'personas', label: 'Cantidad de personas' },
-    { id: 'nombres_personas', label: 'Lista de nombres de personas' },
+    { id: 'nombres_personas', label: 'Lista de nombres de personas', permiso: 'inscritosVer' },
+    { id: 'personas_con_cama', label: 'Inscritos en categoría con cama', permiso: 'reportesCamas' },
     { id: 'monto_pagado', label: 'Total pagado (Bs)', financiero: true },
     { id: 'promedio_pagado', label: 'Promedio pagado por persona (Bs)', financiero: true },
     { id: 'precio_inscripcion', label: 'Total de inscripciones (Bs)', financiero: true },
     { id: 'promedio_inscripcion', label: 'Precio promedio de inscripción (Bs)', financiero: true },
     { id: 'saldo_pendiente', label: 'Saldo pendiente total (Bs)', financiero: true }
 ];
+const CAMPOS_INSCRITOS_ESTANDAR = new Set([
+    'id', 'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
+    'foto_perfil_url', 'celula', 'equipo', 'talla_polera', 'tipo_inscripcion_id',
+    'precio_personalizado', 'es_staff', 'actividad_favorita', 'habilidad_especial',
+    'sabe_nadar', 'contacto_emergencia', 'alergias_medicina', 'tutor_nombre',
+    'tutor_telefono', 'estado_carta', 'carta_compromiso_url', 'responsable_staff_id',
+    'created_at', 'updated_at'
+]);
 const CELULAS_PREDEFINIDAS = [
     'Alfa y Omega', 'Armadura de Dios', 'Beth Shalom', 'Ejercito de Dios', 'Gaditas',
     'Generación de Fuego', 'Getsemaní', 'Hijas del Rey', 'Talita Cumi', 'Segadores', 'Ninguna'
@@ -1683,6 +1733,9 @@ async function guardarRol(e) {
         egresosEliminar: document.getElementById('permEgresosEliminar').checked,
         reportesVer: document.getElementById('permReportesVer').checked,
         reportesCrear: document.getElementById('permReportesCrear').checked,
+        reportesCamas: document.getElementById('permReportesCamas').checked,
+        reportesResponsables: document.getElementById('permReportesResponsables').checked,
+        reportesExportar: document.getElementById('permReportesExportar').checked,
         competencias: document.getElementById('permCompetencias').checked,
         participantes: document.getElementById('permParticipantes').checked,
         capitanes: document.getElementById('permCapitanes').checked,
@@ -1914,7 +1967,7 @@ function aplicarPermisosVisuales() {
 async function cargarTodoElDashboard() {
     await cargarConfiguracionCamposInscripcionAdmin();
     const esSuper = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin';
-    const puedeVerDatosCompletos = esSuper || permisosAdmin.inscritosVer || permisosAdmin.reportesVer;
+    const puedeVerDatosCompletos = esSuper || permisosAdmin.inscritosVer;
     const necesitaListaBase = esSuper || permisosAdmin.competencias || permisosAdmin.participantes ||
         permisosAdmin.capitanes || permisosAdmin.ingresosCrear || permisosAdmin.ingresosEditar;
     let inscritos = [];
@@ -1931,7 +1984,8 @@ async function cargarTodoElDashboard() {
     listaInscritosGlobal = inscritos;
     listaResponsablesAdminGlobal = [];
     errorListaResponsablesAdmin = null;
-    if (esSuper || permisosAdmin.inscritosVer || permisosAdmin.inscritosCrear || permisosAdmin.inscritosEditar) {
+    if (esSuper || permisosAdmin.inscritosVer || permisosAdmin.inscritosCrear ||
+        permisosAdmin.inscritosEditar || permisosAdmin.reportesResponsables) {
         const { data: responsables, error: errorResponsables } = await db.rpc(
             'jc_inscritos_responsables_admin_listar',
             {
@@ -2398,6 +2452,9 @@ async function restablecerContrasenaInscrito(inscritoId) {
 }
 
 function guardarPlantillaReporte() {
+    if (!tienePermisoAdmin('reportesVer') || !tienePermisoAdmin('reportesCrear')) {
+        return alert('No tienes permiso para guardar plantillas de reportes.');
+    }
     const nombre = document.getElementById('txtNombrePlantilla').value.trim();
     if (!nombre) return alert('Ingresa un nombre para identificar la plantilla.');
 
@@ -2407,7 +2464,9 @@ function guardarPlantillaReporte() {
         columna: document.getElementById('repColumnaSelect').value,
         valor: document.getElementById('repValorSelect').value,
         grafico: document.getElementById('repGraficoTipo').value,
-        soloDeudores: document.getElementById('repSoloDeudores').checked
+        soloDeudores: document.getElementById('repSoloDeudores').checked,
+        fechaDesde: document.getElementById('repFechaDesde').value,
+        fechaHasta: document.getElementById('repFechaHasta').value
     };
 
     let plantillas = JSON.parse(localStorage.getItem('jc2027_plantillas_reportes') || '{}');
@@ -2443,6 +2502,8 @@ function cargarPlantillaReporte(nombre) {
     document.getElementById('repValorSelect').value = c.valor || 'personas';
     document.getElementById('repGraficoTipo').value = c.grafico || 'bar';
     document.getElementById('repSoloDeudores').checked = !!c.soloDeudores;
+    document.getElementById('repFechaDesde').value = c.fechaDesde || '';
+    document.getElementById('repFechaHasta').value = c.fechaHasta || '';
     normalizarDimensionesReporte('plantilla');
 
     generarReporteGrafico();
@@ -2459,23 +2520,32 @@ function escaparHtmlReporte(valor) {
 }
 
 function inicializarCatalogoReportes() {
-    const puedeVerFinanzas = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || permisosAdmin.verFinanzas;
-    const campos = CAMPOS_REPORTE.map(campo =>
-        `<option value="${campo.id}">${campo.label}</option>`
+    const camposDisponibles = obtenerCamposDisponiblesReporte();
+    const campos = camposDisponibles.map(campo =>
+        `<option value="${escaparHtmlReporte(campo.id)}">${escaparHtmlReporte(campo.label)}</option>`
     ).join('');
+    const metricas = VALORES_REPORTE.filter(valor =>
+        (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
+        (!valor.permiso || tienePermisoAdmin(valor.permiso))
+    );
 
     document.getElementById('repFilaSelect').innerHTML = campos;
     document.getElementById('repSubfilaSelect').innerHTML = `<option value="">Sin subfilas</option>${campos}`;
     document.getElementById('repColumnaSelect').innerHTML = `<option value="">Sin columnas</option>${campos}`;
-    document.getElementById('repValorSelect').innerHTML = VALORES_REPORTE
-        .filter(valor => puedeVerFinanzas || !valor.financiero)
+    document.getElementById('repValorSelect').innerHTML = metricas
         .map(valor => `<option value="${valor.id}">${valor.label}</option>`)
         .join('');
 
     document.getElementById('repFilaSelect').value = 'equipo';
     document.getElementById('repSubfilaSelect').value = '';
-    document.getElementById('repFiltroDeudores').classList.toggle('hidden', !puedeVerFinanzas);
+    document.getElementById('repFiltroDeudores').classList.toggle('hidden', !tienePermisoAdmin('verFinanzas'));
     document.getElementById('repValorSelect').value = 'personas';
+    document.getElementById('btnGuardarPlantillaReporte').classList.toggle('hidden', !tienePermisoAdmin('reportesCrear'));
+    document.getElementById('btnExportarReporte').classList.toggle(
+        'hidden',
+        !tienePermisoAdmin('reportesExportar') || !reporteCsvActual
+    );
+    reporteCsvActual = null;
 }
 
 function normalizarDimensionesReporte(origen) {
@@ -2504,15 +2574,57 @@ function obtenerCostoInscripcionReporte(inscrito) {
         : inscrito.tipos_inscripcion?.precio || 140);
 }
 
+function obtenerFechaRegistroISO(fecha) {
+    if (!fecha) return '';
+    const valor = new Date(fecha);
+    if (Number.isNaN(valor.getTime())) return '';
+    const partes = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/La_Paz',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(valor);
+    const parte = tipo => partes.find(item => item.type === tipo)?.value || '';
+    return `${parte('year')}-${parte('month')}-${parte('day')}`;
+}
+
+function formatearFechaReporte(fecha) {
+    const iso = obtenerFechaRegistroISO(fecha);
+    return iso ? iso.split('-').reverse().join('/') : 'Sin fecha registrada';
+}
+
+function formatearFechaCalendarioReporte(fecha) {
+    const iso = String(fecha || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso)
+        ? iso.split('-').reverse().join('/')
+        : 'Sin fecha registrada';
+}
+
 function obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) {
     const pagos = pagosPorInscrito.get(inscrito.id) || [];
     const pagado = pagos.reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
     const costo = obtenerCostoInscripcionReporte(inscrito);
 
     switch (campo) {
-        case 'tipo_inscripcion': return inscrito.tipos_inscripcion?.nombre || 'Estándar';
+        case 'tipo_inscripcion': return inscrito.tipos_inscripcion?.nombre || 'Sin categoría';
         case 'es_staff': return inscrito.es_staff ? 'Staff' : 'Campamentista';
         case 'es_menor': return inscrito.es_menor ? 'Menor de edad' : 'Mayor de edad';
+        case 'genero':
+            return inscrito.genero === 'varon' ? 'Varón' : inscrito.genero === 'mujer' ? 'Mujer' : 'Sin especificar';
+        case 'fecha_nacimiento': return formatearFechaCalendarioReporte(inscrito.fecha_nacimiento);
+        case 'fecha_registro': return formatearFechaReporte(inscrito.created_at);
+        case 'foto_perfil_estado': return inscrito.foto_perfil_url ? 'Con foto' : 'Sin foto';
+        case 'documento_carta_estado': return inscrito.carta_compromiso_url ? 'Con documento' : 'Sin documento';
+        case 'sabe_nadar':
+            return inscrito.sabe_nadar === true ? 'Sí' : inscrito.sabe_nadar === false ? 'No' : 'Sin especificar';
+        case 'incluye_cama': return inscrito.tipos_inscripcion?.incluye_cama ? 'Sí' : 'No';
+        case 'responsable_staff_id': {
+            const responsableId = String(inscrito.responsable_staff_id || '');
+            return responsableId
+                ? listaResponsablesAdminGlobal.find(admin => String(admin.id) === responsableId)?.nombre ||
+                    'Usuario administrativo no disponible'
+                : 'Sin asignar';
+        }
         case 'rango_edad': {
             const edad = inscrito.fecha_nacimiento ? calcularEdad(inscrito.fecha_nacimiento) : null;
             if (edad === null || Number.isNaN(edad)) return 'Sin fecha registrada';
@@ -2526,7 +2638,14 @@ function obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) {
             if (pagado >= costo) return 'Totalmente pagado';
             if (pagado > 0) return 'Abono parcial';
             return 'Sin abonos (pendiente)';
-        default: return inscrito[campo] || 'Sin especificar / vacío';
+        case 'precio_inscripcion': return costo;
+        case 'saldo_pendiente': return Math.max(0, costo - pagado);
+        default: {
+            const valor = inscrito[campo];
+            if (valor === null || valor === undefined || valor === '') return 'Sin especificar / vacío';
+            if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+            return String(valor);
+        }
     }
 }
 
@@ -2541,6 +2660,7 @@ function obtenerValorMetricaReporte(inscrito, metrica, pagosPorInscrito) {
         case 'precio_inscripcion': return costo;
         case 'promedio_inscripcion': return costo;
         case 'saldo_pendiente': return Math.max(0, costo - pagado);
+        case 'personas_con_cama': return inscrito.tipos_inscripcion?.incluye_cama ? 1 : 0;
         default: return 1;
     }
 }
@@ -2561,9 +2681,40 @@ function resumirGrupoReporte(registros, metrica, pagosPorInscrito) {
 function formatearMetricaReporte(valor, metrica) {
     if (metrica === 'nombres_personas') return escaparHtmlReporte(valor || '—');
     const numero = Number(valor) || 0;
-    return metrica === 'personas'
+    return metrica === 'personas' || metrica === 'personas_con_cama'
         ? numero.toLocaleString('es-BO')
         : `Bs ${numero.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatearMetricaCsvReporte(valor, metrica) {
+    if (metrica === 'nombres_personas') return String(valor || '');
+    const numero = Number(valor) || 0;
+    return metrica === 'personas' || metrica === 'personas_con_cama'
+        ? String(numero)
+        : numero.toFixed(2);
+}
+
+function descargarReporteCsv() {
+    if (!tienePermisoAdmin('reportesVer') || !tienePermisoAdmin('reportesExportar')) {
+        return alert('No tienes permiso para exportar reportes.');
+    }
+    if (!reporteCsvActual) return alert('Primero genera un reporte para exportarlo.');
+    const contenido = [reporteCsvActual.encabezados, ...reporteCsvActual.filas]
+        .map(fila => fila.map(escaparValorReporteCsv).join(','))
+        .join('\r\n');
+    const archivo = new Blob(['\uFEFF', contenido], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `reporte-jesus-camp-${new Date().toISOString().slice(0, 10)}.csv`;
+    enlace.click();
+    URL.revokeObjectURL(url);
+}
+
+function escaparValorReporteCsv(valor) {
+    const texto = String(valor ?? '');
+    const seguro = /^[\u0000-\u0020]*[=+\-@]/.test(texto) ? `'${texto}` : texto;
+    return escaparCsv(seguro);
 }
 
 async function generarReporteGrafico() {
@@ -2573,25 +2724,63 @@ async function generarReporteGrafico() {
     const metrica = document.getElementById('repValorSelect').value;
     const tipoGrafico = document.getElementById('repGraficoTipo').value;
     const soloDeudores = document.getElementById('repSoloDeudores').checked;
+    const fechaDesde = document.getElementById('repFechaDesde').value;
+    const fechaHasta = document.getElementById('repFechaHasta').value;
     const divResumen = document.getElementById('contenedorResumenVariables');
-    const puedeVerFinanzas = !adminSesion?.rol_id || adminSesion.roles?.nombre === 'SuperAdmin' || permisosAdmin.verFinanzas;
+    const puedeVerFinanzas = tienePermisoAdmin('verFinanzas');
     const valorConfigurado = VALORES_REPORTE.find(valor => valor.id === metrica);
+    const camposDisponibles = obtenerCamposDisponiblesReporte();
+    const campoIdsDisponibles = new Set(camposDisponibles.map(campo => campo.id));
 
-    if (!valorConfigurado || (valorConfigurado.financiero && !puedeVerFinanzas) || (soloDeudores && !puedeVerFinanzas)) {
-        alert('No tienes permiso para consultar métricas financieras.');
+    if (!tienePermisoAdmin('reportesVer')) {
+        alert('No tienes permiso para consultar reportes.');
+        return;
+    }
+    if (!valorConfigurado || (valorConfigurado.financiero && !puedeVerFinanzas) ||
+        (valorConfigurado.permiso && !tienePermisoAdmin(valorConfigurado.permiso)) ||
+        (soloDeudores && !puedeVerFinanzas)) {
+        alert('No tienes permiso para consultar una o más métricas seleccionadas.');
+        return;
+    }
+    if (!campoIdsDisponibles.has(fila) ||
+        ![subfila, columna].filter(Boolean).every(campo => campoIdsDisponibles.has(campo))) {
+        alert('Una de las dimensiones seleccionadas no está disponible con tus permisos actuales.');
+        inicializarCatalogoReportes();
+        return;
+    }
+    if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+        alert('La fecha inicial no puede ser posterior a la fecha final.');
         return;
     }
 
     divResumen.innerHTML = '<p class="text-gray-500 italic">Procesando reporte…</p>';
+    reporteCsvActual = null;
+    document.getElementById('btnExportarReporte').classList.add('hidden');
     try {
-        const { data: inscritos, error: errorInscritos } = await db.from('inscritos').select('*, tipos_inscripcion(*)');
-        if (errorInscritos) throw errorInscritos;
+        const puedeVerResponsables = tienePermisoAdmin('reportesResponsables');
+        const parametrosAdminReporte = {
+            p_admin_id: String(adminSesion?.id || ''),
+            p_password_hash: adminHashSesion
+        };
+        const resultadoInscritos = await db.rpc('jc_admin_reportes_inscritos', parametrosAdminReporte);
+        if (resultadoInscritos.error) throw resultadoInscritos.error;
+        if (!Array.isArray(resultadoInscritos.data)) {
+            throw new Error('La base de datos devolvió una lista de inscritos inválida.');
+        }
+        const inscritos = resultadoInscritos.data;
+        if (puedeVerResponsables && errorListaResponsablesAdmin) {
+            throw new Error(`No se pudo cargar la lista de responsables: ${errorListaResponsablesAdmin}`);
+        }
         let pagos = [];
         if (valorConfigurado.financiero || fila === 'estado_financiero' || subfila === 'estado_financiero' ||
-            columna === 'estado_financiero' || soloDeudores) {
-            const resultadoPagos = await db.from('pagos').select('inscrito_id, monto').eq('estado', 'Aprobado');
+            columna === 'estado_financiero' || fila === 'saldo_pendiente' ||
+            subfila === 'saldo_pendiente' || columna === 'saldo_pendiente' || soloDeudores) {
+            const resultadoPagos = await db.rpc('jc_admin_reportes_pagos_aprobados', parametrosAdminReporte);
             if (resultadoPagos.error) throw resultadoPagos.error;
-            pagos = resultadoPagos.data || [];
+            if (!Array.isArray(resultadoPagos.data)) {
+                throw new Error('La base de datos devolvió una lista de pagos inválida.');
+            }
+            pagos = resultadoPagos.data;
         }
 
         const pagosPorInscrito = new Map();
@@ -2602,7 +2791,10 @@ async function generarReporteGrafico() {
 
         const grupos = new Map();
         const columnas = new Set();
-        const inscritosFiltrados = (inscritos || []).filter(inscrito => {
+        const inscritosFiltrados = inscritos.filter(inscrito => {
+            const fechaRegistro = obtenerFechaRegistroISO(inscrito.created_at);
+            if (fechaDesde && (!fechaRegistro || fechaRegistro < fechaDesde)) return false;
+            if (fechaHasta && (!fechaRegistro || fechaRegistro > fechaHasta)) return false;
             if (!soloDeudores) return true;
             const abonado = (pagosPorInscrito.get(inscrito.id) || [])
                 .reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
@@ -2659,9 +2851,9 @@ async function generarReporteGrafico() {
             resumirGrupoReporte(registrosPorColumna.get(nombre), metrica, pagosPorInscrito)
         ]));
         const totalGeneral = resumirGrupoReporte(inscritosFiltrados, metrica, pagosPorInscrito);
-        const nombreFila = CAMPOS_REPORTE.find(campo => campo.id === fila)?.label || 'Filas';
-        const nombreSubfila = CAMPOS_REPORTE.find(campo => campo.id === subfila)?.label || 'Subfilas';
-        const nombreColumna = CAMPOS_REPORTE.find(campo => campo.id === columna)?.label || 'Total';
+        const nombreFila = camposDisponibles.find(campo => campo.id === fila)?.label || 'Filas';
+        const nombreSubfila = camposDisponibles.find(campo => campo.id === subfila)?.label || 'Subfilas';
+        const nombreColumna = camposDisponibles.find(campo => campo.id === columna)?.label || 'Total';
         let html = `<table class="w-full text-left border-collapse my-2 min-w-max">
             <thead class="bg-gray-100 text-gray-700"><tr>
                 <th class="p-2 border">${escaparHtmlReporte(nombreFila)}</th>
@@ -2671,17 +2863,25 @@ async function generarReporteGrafico() {
             </tr></thead><tbody>`;
 
         const principalesVistos = new Set();
+        const filasCsv = [];
         filasOrdenadas.forEach(([claveFila, grupo]) => {
             const esNuevaPrincipal = !principalesVistos.has(grupo.principal);
             principalesVistos.add(grupo.principal);
+            const valoresCsv = [grupo.principal];
+            if (subfila) valoresCsv.push(grupo.secundaria || 'Sin especificar / vacío');
             html += `<tr><th class="p-2 border text-left font-bold text-indigo-950">${esNuevaPrincipal ? escaparHtmlReporte(grupo.principal) : ''}</th>`;
             if (subfila) {
                 html += `<td class="p-2 border ${grupo.secundaria ? 'pl-6 text-gray-700' : 'font-semibold'}">${escaparHtmlReporte(grupo.secundaria || 'Sin especificar / vacío')}</td>`;
             }
             columnasOrdenadas.forEach(columnaActual => {
-                html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(matriz.get(claveFila).get(columnaActual), metrica)}</td>`;
+                const valor = matriz.get(claveFila).get(columnaActual);
+                valoresCsv.push(formatearMetricaCsvReporte(valor, metrica));
+                html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(valor, metrica)}</td>`;
             });
-            html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'} font-bold bg-indigo-50">${formatearMetricaReporte(resumenPorFila.get(claveFila), metrica)}</td></tr>`;
+            const totalFila = resumenPorFila.get(claveFila);
+            valoresCsv.push(formatearMetricaCsvReporte(totalFila, metrica));
+            filasCsv.push(valoresCsv);
+            html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'} font-bold bg-indigo-50">${formatearMetricaReporte(totalFila, metrica)}</td></tr>`;
             const gruposPrincipal = filasPorGrupoPrincipal.get(grupo.principal);
             const indiceGrupo = gruposPrincipal.indexOf(grupo);
             if (subfila && indiceGrupo === gruposPrincipal.length - 1) {
@@ -2697,12 +2897,31 @@ async function generarReporteGrafico() {
 
         html += `<tr class="bg-gray-100 font-extrabold"><th class="p-2 border text-left">Total general</th>`;
         if (subfila) html += '<th class="p-2 border"></th>';
+        const filaTotalCsv = ['Total general'];
+        if (subfila) filaTotalCsv.push('');
         columnasOrdenadas.forEach(columnaActual => {
-            html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(totalPorColumna.get(columnaActual), metrica)}</td>`;
+            const valor = totalPorColumna.get(columnaActual);
+            filaTotalCsv.push(formatearMetricaCsvReporte(valor, metrica));
+            html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'}">${formatearMetricaReporte(valor, metrica)}</td>`;
         });
+        filaTotalCsv.push(formatearMetricaCsvReporte(totalGeneral, metrica));
+        filasCsv.push(filaTotalCsv);
         html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'} text-indigo-800">${formatearMetricaReporte(totalGeneral, metrica)}</td></tr></tbody></table>`;
-        html += `<p class="text-[11px] text-gray-500 mt-2">${inscritosFiltrados.length} personas${soloDeudores ? ' con saldo pendiente' : ''} · ${filasOrdenadas.length} grupos en filas${subfila ? ` · subfilas: ${escaparHtmlReporte(nombreSubfila)}` : ''}${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
+        const filtrosFecha = fechaDesde || fechaHasta
+            ? ` · registro: ${fechaDesde || 'inicio'} a ${fechaHasta || 'hoy'}`
+            : '';
+        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha} · ${filasOrdenadas.length} grupos${subfila ? ` · subfilas: ${escaparHtmlReporte(nombreSubfila)}` : ''}${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
         divResumen.innerHTML = html;
+        reporteCsvActual = {
+            encabezados: [
+                nombreFila,
+                ...(subfila ? [nombreSubfila] : []),
+                ...columnasOrdenadas,
+                'Total'
+            ],
+            filas: filasCsv
+        };
+        document.getElementById('btnExportarReporte').classList.toggle('hidden', !tienePermisoAdmin('reportesExportar'));
 
         if (instanciaGrafico) instanciaGrafico.destroy();
         const colores = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#64748b'];
@@ -3415,6 +3634,9 @@ function cargarRolParaEditar(id, nombre, permisosEncoded) {
     document.getElementById('permEgresosEliminar').checked = !!permisos.egresosEliminar;
     document.getElementById('permReportesVer').checked = !!permisos.reportesVer;
     document.getElementById('permReportesCrear').checked = !!permisos.reportesCrear;
+    document.getElementById('permReportesCamas').checked = !!permisos.reportesCamas;
+    document.getElementById('permReportesResponsables').checked = !!permisos.reportesResponsables;
+    document.getElementById('permReportesExportar').checked = !!permisos.reportesExportar;
     document.getElementById('permCompetencias').checked = !!permisos.competencias;
     document.getElementById('permParticipantes').checked = !!permisos.participantes;
     document.getElementById('permCapitanes').checked = !!permisos.capitanes;

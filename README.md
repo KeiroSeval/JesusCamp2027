@@ -51,6 +51,28 @@ Después aplica `20261204_control_diario_marcacion_manual.sql` para permitir
 registrar manualmente ausencias de campamentistas que aparezcan en listas de
 actividades. El control diario mantiene la selección al filtrar y buscar.
 
+Los reportes dinámicos del panel usan los campos de inscripción disponibles y
+las columnas personalizadas escalares de `inscritos` para roles con
+`inscritosVer`. El acceso a métricas financieras continúa bajo `verFinanzas`;
+`reportesCrear` controla el guardado de plantillas, y los nuevos permisos
+`reportesCamas`, `reportesResponsables` y `reportesExportar` separan el conteo
+por categoría con cama, el desglose por responsable asignado y la descarga CSV.
+Las consultas del reporte usan funciones RPC que validan `reportesVer`,
+`inscritosVer`, `reportesCamas`, `reportesResponsables` y `verFinanzas`, y
+limitan los datos identificables, de camas, responsables y pagos que devuelve
+cada una. `reportesCrear` y `reportesExportar` controlan las acciones de
+guardar plantillas y descargar CSV en el panel; exportar no constituye una
+barrera de acceso a datos distinta de los permisos para consultar el reporte.
+Para activar las funciones y el listado de responsables, aplica
+`database/migrations/20261230_jc_permisos_reportes.sql` después de
+`20261214_jc_responsables_administrativos.sql`.
+El reporte de camas cuenta inscritos cuya categoría tiene `incluye_cama`; no
+representa inventario físico ni preinscripciones pendientes. El reporte por
+administrador usa `responsable_staff_id`, que es la asignación actual de
+seguimiento (“Inscrito por / responsable administrativo”), no un historial
+inmutable de quién ejecutó el alta. Los registros históricos sin responsable
+quedan como “Sin asignar”.
+
 ## Iglesia MRMPH y Escuela de discipulado
 
 Este repositorio contiene aplicaciones web separadas: JC2027 continúa en la

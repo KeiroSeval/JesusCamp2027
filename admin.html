@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 
-<body class="bg-slate-100 min-h-screen text-gray-800 font-sans">
+<body class="bg-gray-100 min-h-screen text-gray-800 font-sans">
 
     <!-- NAVBAR -->
     <nav class="admin-navbar bg-gray-900 text-white h-16 px-4 shadow-md sticky top-0 z-50">
@@ -473,18 +473,18 @@
                             </div>
                         </form>
 
-                        <div class="bg-slate-900 text-slate-100 p-4 rounded-xl space-y-2">
-                            <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                        <div class="bg-gray-900 text-gray-100 p-4 rounded-xl space-y-2">
+                            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
                                 <span class="text-xs font-mono text-yellow-400 font-bold flex items-center gap-2">
                                     <i class="fa-solid fa-terminal"></i> Script SQL para Supabase Editor
                                 </span>
                                 <button onclick="copiarScriptSql()"
-                                    class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-1 rounded-lg border border-slate-600 text-gray-300">
+                                    class="bg-gray-800 hover:bg-gray-700 text-xs px-3 py-1 rounded-lg border border-gray-600 text-gray-100">
                                     <i class="fa-solid fa-copy mr-1"></i> Copiar Código
                                 </button>
                             </div>
                             <pre id="codeSqlOutput"
-                                class="text-xs font-mono text-green-400 overflow-x-auto p-2 bg-slate-950 rounded-lg">-- Los scripts SQL generados aparecerán aquí para pegarlos en Supabase SQL Editor</pre>
+                                class="text-xs font-mono text-green-400 overflow-x-auto p-2 bg-gray-900 rounded-lg">-- Los scripts SQL generados aparecerán aquí para pegarlos en Supabase SQL Editor</pre>
                         </div>
                     </div>
                 </div>
@@ -513,7 +513,7 @@
                                 </select>
 
                                 <button id="btnConfigColumnasInscritos" onclick="toggleFormulario('panelConfigColumnas')"
-                                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-xl border transition flex items-center gap-1">
+                                    class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs px-3 py-2 rounded-xl border transition flex items-center gap-1">
                                     <i class="fa-solid fa-sliders"></i> Columnas
                                 </button>
                                 <button id="btnExportarInscritos" type="button" onclick="exportarInscritosCsv()"
@@ -534,7 +534,7 @@
                         </div>                        
 
                         <div id="panelConfigColumnas"
-                            class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4 text-xs space-y-3">
+                            class="hidden bg-gray-50 p-4 rounded-xl border border-gray-200 mb-4 text-xs space-y-3">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-2">
                                 <span class="font-bold text-gray-700 uppercase">Personalización de Tabla</span>
                                 <div class="flex items-center gap-2">
@@ -1181,8 +1181,7 @@
                             <h3 class="font-bold text-gray-800 text-base flex items-center gap-2">
                                 <i class="fa-solid fa-table-cells text-blue-600"></i> Reportes dinámicos
                             </h3>
-                            <p class="text-xs text-gray-500 mt-1">Combina variables en filas y columnas, y elige qué
-                                valor resumir.</p>
+                            <p class="text-sm text-gray-600 mt-1">Combina variables en filas y columnas, filtra por fecha de registro y elige qué valor resumir. Los datos corresponden a la gestión activa.</p>
                         </div>
 
                         <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-4">
@@ -1192,39 +1191,49 @@
                                         class="text-[10px] font-bold text-gray-500 uppercase block">Filas (agrupar
                                         por)</label>
                                     <select id="repFilaSelect" onchange="normalizarDimensionesReporte('fila')"
-                                        class="p-2.5 border rounded-xl text-xs w-full bg-white font-bold text-indigo-900"></select>
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white font-bold text-indigo-900"></select>
                                 </div>
                                 <div>
                                     <label for="repSubfilaSelect"
                                         class="text-[10px] font-bold text-gray-500 uppercase block">Subfilas
                                         (opcional)</label>
                                     <select id="repSubfilaSelect" onchange="normalizarDimensionesReporte('subfila')"
-                                        class="p-2.5 border rounded-xl text-xs w-full bg-white font-bold"></select>
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white font-bold"></select>
                                 </div>
                                 <div>
                                     <label for="repColumnaSelect"
                                         class="text-[10px] font-bold text-gray-500 uppercase block">Columnas
                                         (opcional)</label>
                                     <select id="repColumnaSelect" onchange="normalizarDimensionesReporte('columna')"
-                                        class="p-2.5 border rounded-xl text-xs w-full bg-white font-bold"></select>
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white font-bold"></select>
                                 </div>
                                 <div>
                                     <label for="repValorSelect"
                                         class="text-[10px] font-bold text-gray-500 uppercase block">Valores
                                         (resumir)</label>
                                     <select id="repValorSelect"
-                                        class="p-2.5 border rounded-xl text-xs w-full bg-white font-bold"></select>
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white font-bold"></select>
                                 </div>
                                 <div>
                                     <label for="repGraficoTipo"
                                         class="text-[10px] font-bold text-gray-500 uppercase block">Visualización</label>
                                     <select id="repGraficoTipo"
-                                        class="p-2.5 border rounded-xl text-xs w-full bg-white font-bold">
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white font-bold">
                                         <option value="bar">Barras</option>
                                         <option value="line">Líneas</option>
                                         <option value="pie">Torta (totales por fila)</option>
                                         <option value="doughnut">Dona (totales por fila)</option>
                                     </select>
+                                </div>
+                                <div>
+                                    <label for="repFechaDesde" class="text-xs font-bold text-gray-600 uppercase block">Registro desde</label>
+                                    <input id="repFechaDesde" type="date"
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white">
+                                </div>
+                                <div>
+                                    <label for="repFechaHasta" class="text-xs font-bold text-gray-600 uppercase block">Registro hasta</label>
+                                    <input id="repFechaHasta" type="date"
+                                        class="p-2.5 border rounded-xl text-sm w-full bg-white">
                                 </div>
                                 <label id="repFiltroDeudores"
                                     class="flex items-center gap-2 text-xs font-semibold text-yellow-900 bg-yellow-50 border border-yellow-200 rounded-xl p-2.5 self-end">
@@ -1236,27 +1245,33 @@
                             <div class="flex flex-col sm:flex-row justify-between items-center gap-2 pt-2">
                                 <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                     <select id="selReportePlantillas" onchange="cargarPlantillaReporte(this.value)"
-                                        class="p-2 border rounded-xl text-xs bg-white font-bold text-emerald-800">
+                                        class="p-2 border rounded-xl text-sm bg-white font-bold text-emerald-800">
                                         <option value="">-- Cargar plantilla --</option>
                                     </select>
                                     <input type="text" id="txtNombrePlantilla" placeholder="Nombre de plantilla"
-                                        class="p-2 border rounded-xl text-xs w-full sm:w-48">
-                                    <button onclick="guardarPlantillaReporte()"
-                                        class="bg-slate-800 hover:bg-slate-900 text-yellow-400 font-bold px-4 py-2 rounded-xl text-xs transition whitespace-nowrap">
+                                        class="p-2 border rounded-xl text-sm w-full sm:w-48">
+                                    <button id="btnGuardarPlantillaReporte" type="button" onclick="guardarPlantillaReporte()"
+                                        class="bg-gray-900 hover:bg-black text-yellow-300 font-bold px-4 py-2 rounded-xl text-sm transition whitespace-nowrap">
                                         <i class="fa-solid fa-bookmark mr-1"></i> Guardar configuración
                                     </button>
                                 </div>
-                                <button onclick="generarReporteGrafico()"
-                                    class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow transition">
-                                    <i class="fa-solid fa-rotate mr-1"></i> Actualizar reporte
-                                </button>
+                                <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                                    <button id="btnExportarReporte" type="button" onclick="descargarReporteCsv()"
+                                        class="hidden w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow transition">
+                                        <i class="fa-solid fa-file-csv mr-1"></i> Exportar CSV
+                                    </button>
+                                    <button type="button" onclick="generarReporteGrafico()"
+                                        class="w-full sm:w-auto bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow transition">
+                                        <i class="fa-solid fa-rotate mr-1"></i> Actualizar reporte
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         <div id="contenedorResumenVariables" class="overflow-x-auto text-xs">
                             <p class="text-gray-400 italic">Configura el reporte y selecciona «Actualizar reporte».</p>
                         </div>
-                        <div class="bg-slate-50 p-4 rounded-xl border border-gray-200 min-h-[300px]">
+                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 min-h-[300px]">
                             <div class="h-72"><canvas id="canvasGraficoReporte"></canvas></div>
                         </div>
                     </div>
@@ -1381,7 +1396,13 @@
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permReportesVer"> Ver Reportes</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
-                                            id="permReportesCrear"> Crear Reportes</label>
+                                            id="permReportesCrear"> Guardar plantillas de reportes</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permReportesCamas"> Reportes de inscritos con cama</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permReportesResponsables"> Reportes por responsable administrativo</label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
+                                            id="permReportesExportar"> Exportar reportes CSV</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
                                             id="permCompetencias"> Gestionar juegos y campeonatos</label>
                                     <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox"
@@ -1449,7 +1470,7 @@
                         <p id="resumenSugerenciasPropiasAdmin" class="mt-1 text-xs text-gray-500"></p>
                         <div id="listaSugerenciasPropiasAdmin" class="mt-3 space-y-2"></div>
                         <button id="btnAbrirFormularioSugerenciaAdmin" type="button" onclick="toggleFormularioSugerenciaAdmin()"
-                            class="mt-3 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950">
+                            class="mt-3 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-gray-900">
                             <i class="fa-solid fa-plus mr-1"></i>Añadir reporte
                         </button>
                         <form id="formSugerenciaAdmin" onsubmit="enviarSugerenciaAdmin(event)" class="mt-4 hidden grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1468,7 +1489,7 @@
                             <label for="adminSugerenciaImagenes" class="text-xs font-bold text-gray-600 md:col-span-2">Imágenes (máximo 3, 3 MB cada una)
                                 <input id="adminSugerenciaImagenes" type="file" accept="image/jpeg,image/png,image/webp" multiple class="mt-1 block w-full text-xs font-normal">
                             </label>
-                            <button id="btnEnviarSugerenciaAdmin" type="submit" class="justify-self-start rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950">
+                            <button id="btnEnviarSugerenciaAdmin" type="submit" class="justify-self-start rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-gray-900">
                                 <i class="fa-solid fa-paper-plane mr-1"></i>Enviar observación
                             </button>
                         </form>
@@ -1574,7 +1595,7 @@
                                     class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100">
 
                                 <button onclick="subirDocumentoReglas()"
-                                    class="w-full bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold py-3 rounded-xl text-sm transition shadow">
+                                    class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 rounded-xl text-sm transition shadow">
                                     <i class="fa-solid fa-upload mr-1"></i>
                                     Subir o reemplazar documento
                                 </button>
@@ -1984,7 +2005,7 @@
                         <details class="mt-5 rounded-lg border border-gray-200 p-3">
                             <summary class="cursor-pointer text-xs font-bold text-gray-700">Migración necesaria para activar el registro disciplinario</summary>
                             <p class="mt-2 text-xs text-gray-600">Ejecuta este script una vez en Supabase. Aplica en las tablas nuevas las políticas RLS equivalentes a las de <code>jc_actividades</code>.</p>
-                            <pre id="sqlDisciplina" class="mt-2 max-h-64 overflow-auto rounded-xl bg-slate-950 p-3 text-xs text-green-300"></pre>
+                            <pre id="sqlDisciplina" class="mt-2 max-h-64 overflow-auto rounded-xl bg-gray-900 p-3 text-xs text-green-300"></pre>
                             <button type="button" onclick="copiarSqlDisciplina()" class="mt-2 rounded-lg bg-gray-900 px-3 py-2 text-xs font-bold text-white">Copiar migración</button>
                         </details>
                         </div>
@@ -2560,7 +2581,7 @@
                         <button type="button" onclick="cerrarModalCampamentista()"
                             class="bg-gray-200 text-gray-700 text-xs font-bold px-4 py-2 rounded-xl">Cancelar</button>
                         <button type="submit" id="btnGuardarEdicionCampamentista"
-                            class="bg-yellow-500 hover:bg-yellow-600 text-slate-950 font-bold text-xs px-5 py-2 rounded-xl shadow">Guardar
+                            class="bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold text-xs px-5 py-2 rounded-xl shadow">Guardar
                             Cambios</button>
                     </div>
                 </div>

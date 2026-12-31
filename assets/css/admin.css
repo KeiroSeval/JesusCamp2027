@@ -299,6 +299,63 @@ summary:focus-visible {
 .competencia-tabla-posiciones {
     min-width: 520px;
 }
+
+.admin-workspace-content .text-gray-400 {
+    color: #4b5563;
+}
+
+.admin-workspace-content canvas {
+    max-width: 100%;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #6b7280;
+    opacity: 1;
+}
+
+@media (max-width: 767px) {
+    #tabReportes > .bg-white {
+        padding: 1rem;
+    }
+
+    #tabReportes .bg-gray-50 {
+        padding: .75rem;
+    }
+
+    #tabInscritos #formContenedorCampamentista {
+        padding: .75rem;
+    }
+
+    #tabInscritos #formContenedorCampamentista > form > section {
+        padding: .75rem;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+    select:not([multiple]),
+    textarea:not([data-compact]) {
+        font-size: 16px;
+        line-height: 1.4;
+        min-width: 0;
+    }
+
+    .admin-workspace-content form label {
+        font-size: .875rem;
+    }
+
+    button.text-xs,
+    a.text-xs {
+        font-size: .875rem;
+    }
+
+    input[type="file"] {
+        font-size: .875rem;
+    }
+
+    textarea {
+        min-height: 7rem;
+    }
+}
 details.portal-details > summary {
     cursor: pointer;
     list-style: none;

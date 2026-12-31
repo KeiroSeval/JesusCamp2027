@@ -139,6 +139,43 @@
     content: "Ocultar";
 }
 
+.portal-workspace-content .text-gray-400 {
+    color: #4b5563;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #6b7280;
+    opacity: 1;
+}
+
+@media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+    select:not([multiple]),
+    textarea:not([data-compact]) {
+        font-size: 16px;
+        line-height: 1.4;
+        min-width: 0;
+    }
+
+    .portal-workspace-content form label {
+        font-size: .875rem;
+    }
+
+    button.text-xs,
+    a.text-xs {
+        font-size: .875rem;
+    }
+
+    input[type="file"] {
+        font-size: .875rem;
+    }
+
+    textarea {
+        min-height: 7rem;
+    }
+}
+
 .portal-button-primary {
     background-color: #b45309;
     color: #fff;
