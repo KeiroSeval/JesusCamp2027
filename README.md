@@ -13,7 +13,13 @@ campamentistas y un panel administrativo.
   cronograma, competencias y gestión del historial de cartas.
 - **Importación y exportación CSV** para los módulos que la ofrecen.
 - **Competencias** con puntajes por actividad, registro de resultados y
-  administración de partidos.
+  administración de partidos. En fútbol y vóley, los goles y puntos registrados
+  como acciones pueden calcular el marcador al cerrar el partido; los saques
+  incorrectos en vóley suman al rival. Los resultados manuales siguen disponibles
+  para correcciones e históricos. El registro conserva el partido seleccionado
+  y actualiza el marcador parcial sin recargar el módulo.
+- **Gráficas de reportes** con agrupación y serie independientes de la tabla,
+  selección múltiple de indicadores y permisos para datos financieros y de camas.
 - **Proyectos asociados a la iglesia**: JC2027, Escuela de discipulado y el
   portal central Iglesia MRMPH se mantienen como aplicaciones separadas.
 
@@ -72,11 +78,19 @@ aplica
 `database/migrations/20261230_jc_plantillas_reportes_compartidas.sql` para
 habilitar el guardado y borrado compartido de plantillas, y después
 `database/migrations/20261231_jc_plantillas_reportes_jerarquia_filtros.sql`
-para guardar las nuevas jerarquías y filtros en las plantillas. El constructor
-permite ordenar varios campos de fila; los filtros por campo se combinan con
-AND y admiten igualdad, diferencia y búsqueda de texto contenido. Los usuarios
+para guardar las nuevas jerarquías y filtros en las plantillas. Después, aplica
+`database/migrations/20261231_jc_plantillas_reportes_jerarquia_grafica.sql`
+para conservar los indicadores, agrupación y serie elegidos para la gráfica.
+El constructor permite ordenar varios campos de fila; los filtros por campo se
+combinan con AND y admiten igualdad, diferencia y búsqueda de texto contenido. Los usuarios
 con permiso de edición pueden importar a Supabase las plantillas antiguas que
-todavía tengan guardadas en su navegador.
+todavía tengan guardadas en su navegador. La gráfica puede agrupar y separar en
+series usando cualquiera de las dimensiones habilitadas en la tabla del reporte,
+sin alterar su jerarquía ni sus columnas; las plantillas compartidas guardan
+también esa elección. El editor se abre desde «Crear reporte» o «Editar reporte»,
+y la tabla y las gráficas se pueden contraer por separado. En tablas con varios
+niveles de fila, las flechas de cada grupo y los controles en sus encabezados
+contraen o expanden filas hijas.
 El reporte de camas cuenta inscritos cuya categoría tiene `incluye_cama`; no
 representa inventario físico ni preinscripciones pendientes. El reporte por
 administrador usa `responsable_staff_id`, que es la asignación actual de

@@ -129,7 +129,7 @@ let plantillasCartasAdminGlobal = [];
 let cartasAdminGlobal = [];
 let sugerenciasAdminGlobal = [];
 let accionPendienteProtegida = null;
-let instanciaGrafico = null;
+let instanciasGraficosReporte = [];
 let reporteCsvActual = null;
 let plantillasReportesCompartidas = [];
 let plantillasReportesCargadas = false;
@@ -2503,12 +2503,95 @@ function leerPlantillasLocalesReporte() {
 function actualizarControlesPlantillaReporte() {
     const puedeEditar = tienePermisoAdmin('reportesCrear');
     const plantillaSeleccionada = document.getElementById('selReportePlantillas')?.value;
+    const editor = document.getElementById('editorConfiguracionReporte');
+    const botonEditor = document.getElementById('btnCrearEditarReporte');
+    if (!puedeEditar && editor && !editor.classList.contains('hidden')) {
+        editor.classList.add('hidden');
+    }
+    const editorAbierto = editor && !editor.classList.contains('hidden');
     document.getElementById('accionesEditarPlantillasReporte')
         ?.classList.toggle('hidden', !puedeEditar);
     document.getElementById('btnGuardarPlantillaReporte')
         ?.classList.toggle('hidden', !puedeEditar);
     document.getElementById('btnEliminarPlantillaReporte')
         ?.classList.toggle('hidden', !puedeEditar || !plantillaSeleccionada);
+    botonEditor?.classList.toggle('hidden', !puedeEditar);
+    if (botonEditor) {
+        botonEditor.setAttribute('aria-expanded', String(!!editorAbierto));
+        botonEditor.innerHTML = editorAbierto
+            ? '<i class="fa-solid fa-xmark mr-1"></i> Cerrar editor'
+            : `<i class="fa-solid ${plantillaSeleccionada ? 'fa-pen-to-square' : 'fa-plus'} mr-1"></i> ${plantillaSeleccionada ? 'Editar reporte' : 'Crear reporte'}`;
+    }
+}
+
+function alternarEditorReporte() {
+    if (!tienePermisoAdmin('reportesCrear')) {
+        alert('No tienes permiso para crear o editar reportes.');
+        return;
+    }
+    const editor = document.getElementById('editorConfiguracionReporte');
+    if (!editor) return;
+    editor.classList.toggle('hidden');
+    actualizarControlesPlantillaReporte();
+    if (!editor.classList.contains('hidden')) {
+        editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function metricasGraficablesReporte() {
+    return VALORES_REPORTE.filter(valor =>
+        valor.id !== 'nombres_personas' &&
+        (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
+        (!valor.permiso || tienePermisoAdmin(valor.permiso))
+    );
+}
+
+function obtenerMetricasGraficoReporte() {
+    return Array.from(document.querySelectorAll('#repMetricasGrafico input:checked'))
+        .map(input => input.value);
+}
+
+function dimensionesGraficoReporte(filas = filasJerarquiaReporte, columna = '') {
+    return [...new Set([...filas, columna].filter(Boolean))];
+}
+
+function obtenerAgrupacionGraficaPredeterminada(filas, columna) {
+    const dimensiones = dimensionesGraficoReporte(filas, columna);
+    const grupo = filas[0] || dimensiones[0] || '';
+    const serie = columna && columna !== grupo
+        ? columna
+        : filas.find(campo => campo !== grupo) || '';
+    return { grupo, serie };
+}
+
+function actualizarSelectoresDimensionGrafico(grupoPreferido, seriePreferida) {
+    const grupoSelect = document.getElementById('repGraficoGrupo');
+    const serieSelect = document.getElementById('repGraficoSerie');
+    if (!grupoSelect || !serieSelect) return;
+
+    const dimensiones = dimensionesGraficoReporte(
+        filasJerarquiaReporte,
+        document.getElementById('repColumnaSelect')?.value || ''
+    );
+    const camposDisponibles = obtenerCamposDisponiblesReporte();
+    const grupoActual = grupoPreferido || grupoSelect.value;
+    const serieActual = seriePreferida ?? serieSelect.value;
+    const grupo = dimensiones.includes(grupoActual) ? grupoActual : dimensiones[0] || '';
+    grupoSelect.replaceChildren(...dimensiones.map(id => new Option(
+        camposDisponibles.find(campo => campo.id === id)?.label || id,
+        id
+    )));
+    grupoSelect.value = grupo;
+
+    const seriesDisponibles = dimensiones.filter(id => id !== grupo);
+    serieSelect.replaceChildren(
+        new Option('Sin serie', ''),
+        ...seriesDisponibles.map(id => new Option(
+            camposDisponibles.find(campo => campo.id === id)?.label || id,
+            id
+        ))
+    );
+    serieSelect.value = seriesDisponibles.includes(serieActual) ? serieActual : '';
 }
 
 async function guardarPlantillaReporte() {
@@ -2524,6 +2607,10 @@ async function guardarPlantillaReporte() {
     const filtros = obtenerFiltrosReporte();
     if (filtros.some(filtro => !filtro.campo || !filtro.valor || filtro.valor.length > 200)) {
         return alert('Completa cada filtro con un valor de hasta 200 caracteres antes de guardar.');
+    }
+    const metricasGrafico = obtenerMetricasGraficoReporte();
+    if (!metricasGrafico.length) {
+        return alert('Selecciona al menos un indicador para la gráfica antes de guardar.');
     }
     const fechaDesde = document.getElementById('repFechaDesde').value;
     const fechaHasta = document.getElementById('repFechaHasta').value;
@@ -2542,6 +2629,9 @@ async function guardarPlantillaReporte() {
         filas: obtenerFilasJerarquiaReporte(),
         columna: document.getElementById('repColumnaSelect').value,
         valor: document.getElementById('repValorSelect').value,
+        metricasGrafico,
+        graficoGrupo: document.getElementById('repGraficoGrupo').value,
+        graficoSerie: document.getElementById('repGraficoSerie').value,
         grafico: document.getElementById('repGraficoTipo').value,
         soloDeudores: document.getElementById('repSoloDeudores').checked,
         fechaDesde,
@@ -2567,7 +2657,7 @@ async function guardarPlantillaReporte() {
         await cargarPlantillasSelect();
         document.getElementById('selReportePlantillas').value = data;
         actualizarControlesPlantillaReporte();
-        document.getElementById('txtNombrePlantilla').value = '';
+        document.getElementById('txtNombrePlantilla').value = nombre;
         alert(`Plantilla "${nombre}" guardada para todos los usuarios con acceso a reportes.`);
     } catch (error) {
         console.error('Error inesperado guardando plantilla compartida:', error);
@@ -2642,7 +2732,11 @@ async function cargarPlantillasSelect() {
 
 async function cargarPlantillaReporte(id) {
     actualizarControlesPlantillaReporte();
-    if (!id) return;
+    if (!id) {
+        document.getElementById('txtNombrePlantilla').value = '';
+        actualizarControlesPlantillaReporte();
+        return;
+    }
     let plantilla = plantillasReportesCompartidas.find(item => item.id === id);
     if (!plantilla) {
         if (!await cargarPlantillasSelect()) return;
@@ -2658,32 +2752,51 @@ async function cargarPlantillaReporte(id) {
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
+    const metricasGraficoPermitidas = metricasGraficablesReporte();
+    const metricasGrafico = Array.isArray(c.metricasGrafico)
+        ? c.metricasGrafico
+        : [c.valor === 'nombres_personas' ? 'personas' : c.valor || 'personas'];
     const filas = Array.isArray(c.filas) ? c.filas : [c.fila, c.subfila].filter(Boolean);
+    const columna = typeof c.columna === 'string' ? c.columna : '';
+    const dimensiones = dimensionesGraficoReporte(filas, columna);
+    const agrupacionPredeterminada = obtenerAgrupacionGraficaPredeterminada(filas, columna);
+    const graficoGrupo = c.graficoGrupo || agrupacionPredeterminada.grupo;
+    const graficoSerie = c.graficoSerie ?? agrupacionPredeterminada.serie;
     const filtros = Array.isArray(c.filtros) ? c.filtros : [];
     if (!filas.length ||
         !filas.every(campo => typeof campo === 'string' && camposPermitidos.has(campo)) ||
         new Set(filas).size !== filas.length ||
-        ![c.columna].filter(Boolean).every(campo => camposPermitidos.has(campo)) ||
+        ![columna].filter(Boolean).every(campo => camposPermitidos.has(campo)) ||
         !filtros.every(filtro => filtro && typeof filtro.campo === 'string' &&
             camposPermitidos.has(filtro.campo) &&
             ['igual', 'contiene', 'distinto'].includes(filtro.operador) &&
             typeof filtro.valor === 'string') ||
         !metricasPermitidas.some(valor => valor.id === c.valor) ||
-        (c.columna && filas.includes(c.columna)) ||
+        !metricasGrafico.length ||
+        !metricasGrafico.every(id => metricasGraficoPermitidas.some(valor => valor.id === id)) ||
+        new Set(metricasGrafico).size !== metricasGrafico.length ||
+        !dimensiones.includes(graficoGrupo) ||
+        (graficoSerie && (!dimensiones.includes(graficoSerie) || graficoSerie === graficoGrupo)) ||
+        (columna && filas.includes(columna)) ||
         (c.soloDeudores && !tienePermisoAdmin('verFinanzas'))) {
         alert('Esta plantilla contiene campos que no están disponibles con tus permisos actuales.');
         return;
     }
 
     establecerFilasJerarquiaReporte(filas);
-    document.getElementById('repColumnaSelect').value = c.columna || '';
+    document.getElementById('repColumnaSelect').value = columna;
+    normalizarDimensionesReporte();
+    actualizarSelectoresDimensionGrafico(graficoGrupo, graficoSerie);
     document.getElementById('repValorSelect').value = c.valor || 'personas';
+    renderizarMetricasGraficoReporte(metricasGrafico);
     document.getElementById('repGraficoTipo').value = c.grafico || 'bar';
     document.getElementById('repSoloDeudores').checked = !!c.soloDeudores;
     document.getElementById('repFechaDesde').value = c.fechaDesde || '';
     document.getElementById('repFechaHasta').value = c.fechaHasta || '';
     renderizarFiltrosReporte(filtros);
     normalizarDimensionesReporte();
+    document.getElementById('txtNombrePlantilla').value = plantilla.nombre;
+    actualizarControlesPlantillaReporte();
 
     await generarReporteGrafico();
 }
@@ -2741,11 +2854,30 @@ function normalizarPlantillaLocalReporte(configuracion) {
     const filas = Array.isArray(configuracion.filas)
         ? configuracion.filas
         : [configuracion.fila || configuracion.variable || 'equipo', configuracion.subfila].filter(Boolean);
+    const filasNormalizadas = filas.filter(campo => typeof campo === 'string');
+    const columna = typeof configuracion.columna === 'string' ? configuracion.columna : '';
+    const dimensiones = dimensionesGraficoReporte(filasNormalizadas, columna);
+    const agrupacionPredeterminada = obtenerAgrupacionGraficaPredeterminada(filasNormalizadas, columna);
+    const graficoGrupo = dimensiones.includes(configuracion.graficoGrupo)
+        ? configuracion.graficoGrupo
+        : agrupacionPredeterminada.grupo;
+    const serieSolicitada = typeof configuracion.graficoSerie === 'string'
+        ? configuracion.graficoSerie
+        : agrupacionPredeterminada.serie;
     const filtros = Array.isArray(configuracion.filtros) ? configuracion.filtros : [];
     return {
-        filas: filas.filter(campo => typeof campo === 'string'),
-        columna: typeof configuracion.columna === 'string' ? configuracion.columna : '',
+        filas: filasNormalizadas,
+        columna,
         valor: typeof configuracion.valor === 'string' ? configuracion.valor : 'personas',
+        metricasGrafico: Array.isArray(configuracion.metricasGrafico)
+            ? configuracion.metricasGrafico.filter(metrica => typeof metrica === 'string')
+            : [configuracion.valor === 'nombres_personas'
+                ? 'personas'
+                : typeof configuracion.valor === 'string' ? configuracion.valor : 'personas'],
+        graficoGrupo,
+        graficoSerie: serieSolicitada !== graficoGrupo && dimensiones.includes(serieSolicitada)
+            ? serieSolicitada
+            : '',
         grafico: ['bar', 'line', 'pie', 'doughnut'].includes(configuracion.grafico)
             ? configuracion.grafico : 'bar',
         soloDeudores: !!configuracion.soloDeudores,
@@ -2836,6 +2968,15 @@ function escaparHtmlReporte(valor) {
 
 function inicializarCatalogoReportes() {
     const camposDisponibles = obtenerCamposDisponiblesReporte();
+    const panelGraficas = document.getElementById('panelGraficasReporte');
+    if (panelGraficas && panelGraficas.dataset.resizeListener !== 'true') {
+        panelGraficas.addEventListener('toggle', () => {
+            if (panelGraficas.open) {
+                requestAnimationFrame(() => instanciasGraficosReporte.forEach(grafico => grafico.resize()));
+            }
+        });
+        panelGraficas.dataset.resizeListener = 'true';
+    }
     const metricas = VALORES_REPORTE.filter(valor =>
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
@@ -2853,6 +2994,7 @@ function inicializarCatalogoReportes() {
         .join('');
 
     document.getElementById('repColumnaSelect').value = '';
+    renderizarMetricasGraficoReporte(['personas']);
     renderizarFilasJerarquiaReporte();
     normalizarDimensionesReporte();
     renderizarFiltrosReporte([]);
@@ -2864,6 +3006,30 @@ function inicializarCatalogoReportes() {
         !tienePermisoAdmin('reportesExportar') || !reporteCsvActual
     );
     reporteCsvActual = null;
+    actualizarControlesPlantillaReporte();
+}
+
+function renderizarMetricasGraficoReporte(metricasSeleccionadas) {
+    const contenedor = document.getElementById('repMetricasGrafico');
+    if (!contenedor) return;
+    const permitidas = metricasGraficablesReporte();
+    const seleccionadas = new Set(metricasSeleccionadas.filter(id =>
+        permitidas.some(metrica => metrica.id === id)
+    ));
+    if (!seleccionadas.size && permitidas.some(metrica => metrica.id === 'personas')) {
+        seleccionadas.add('personas');
+    }
+    contenedor.replaceChildren(...permitidas.map(metrica => {
+        const etiqueta = document.createElement('label');
+        etiqueta.className = 'inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-semibold text-gray-700';
+        const entrada = document.createElement('input');
+        entrada.type = 'checkbox';
+        entrada.value = metrica.id;
+        entrada.checked = seleccionadas.has(metrica.id);
+        entrada.className = 'rounded';
+        etiqueta.append(entrada, document.createTextNode(metrica.label));
+        return etiqueta;
+    }));
 }
 
 function obtenerFilasJerarquiaReporte() {
@@ -2931,6 +3097,7 @@ function renderizarFilasJerarquiaReporte() {
         return elemento;
     });
     lista.replaceChildren(...elementos);
+    actualizarSelectoresDimensionGrafico();
 }
 
 function agregarFilaReporte() {
@@ -3033,6 +3200,7 @@ function normalizarDimensionesReporte() {
         ...campos.map(campo => new Option(campo.label, campo.id))
     );
     selector.value = filas.has(columnaActual) ? '' : columnaActual;
+    actualizarSelectoresDimensionGrafico();
 }
 
 function obtenerCostoInscripcionReporte(inscrito) {
@@ -3184,10 +3352,79 @@ function escaparValorReporteCsv(valor) {
     return escaparCsv(seguro);
 }
 
+function actualizarVisibilidadFilasTablaReporte(tbody) {
+    const filas = Array.from(tbody.querySelectorAll('tr[data-reporte-fila]'));
+    const rutasContraidas = new Set(filas
+        .filter(fila => fila.querySelector('button[data-reporte-expansor][aria-expanded="false"]'))
+        .map(fila => fila.dataset.reporteRuta));
+
+    filas.forEach(fila => {
+        const ruta = JSON.parse(fila.dataset.reporteRuta);
+        fila.hidden = Array.from({ length: Math.max(0, ruta.length - 1) }, (_, indice) => indice + 1)
+            .some(nivel => rutasContraidas.has(JSON.stringify(ruta.slice(0, nivel))));
+    });
+
+    const tabla = tbody.closest('table');
+    tabla?.querySelectorAll('button[data-reporte-nivel]').forEach(boton => {
+        const nivel = Number(boton.dataset.reporteNivel);
+        const grupos = filas.filter(fila =>
+            JSON.parse(fila.dataset.reporteRuta).length === nivel &&
+            fila.querySelector('button[data-reporte-expansor]')
+        );
+        if (!grupos.length) return;
+        const todosExpandidos = grupos.every(fila =>
+            fila.querySelector('button[data-reporte-expansor]').getAttribute('aria-expanded') === 'true'
+        );
+        const accion = todosExpandidos ? 'Contraer' : 'Expandir';
+        const nombreColumna = boton.dataset.reporteNombreColumna || 'esta columna';
+        boton.setAttribute('aria-expanded', String(todosExpandidos));
+        boton.setAttribute('aria-label', `${accion} todos los grupos de ${nombreColumna}`);
+        boton.title = `${accion} todos los grupos de ${nombreColumna}`;
+        boton.innerHTML = `<i class="fa-solid fa-chevron-${todosExpandidos ? 'down' : 'right'}" aria-hidden="true"></i><span>${accion} grupos</span>`;
+    });
+}
+
+function establecerEstadoExpansorReporte(boton, expandir) {
+    const etiqueta = boton.dataset.reporteEtiqueta || 'este grupo';
+    boton.setAttribute('aria-expanded', String(expandir));
+    boton.setAttribute('aria-label', `${expandir ? 'Contraer' : 'Expandir'} filas de ${etiqueta}`);
+    boton.title = `${expandir ? 'Contraer' : 'Expandir'} filas de ${etiqueta}`;
+    boton.innerHTML = `<i class="fa-solid fa-chevron-${expandir ? 'down' : 'right'}" aria-hidden="true"></i>`;
+}
+
+function alternarFilasGrupoReporte(boton) {
+    const fila = boton.closest('tr[data-reporte-fila]');
+    const tbody = fila?.closest('tbody');
+    if (!fila || !tbody) return;
+    establecerEstadoExpansorReporte(
+        boton,
+        boton.getAttribute('aria-expanded') !== 'true'
+    );
+    actualizarVisibilidadFilasTablaReporte(tbody);
+}
+
+function alternarNivelFilasTablaReporte(boton) {
+    const tabla = boton.closest('table');
+    const tbody = tabla?.querySelector('tbody');
+    const nivel = Number(boton.dataset.reporteNivel);
+    if (!tbody || !Number.isInteger(nivel) || nivel < 1) return;
+    const grupos = Array.from(tbody.querySelectorAll('tr[data-reporte-fila]'))
+        .filter(fila => JSON.parse(fila.dataset.reporteRuta).length === nivel)
+        .map(fila => fila.querySelector('button[data-reporte-expansor]'))
+        .filter(Boolean);
+    if (!grupos.length) return;
+    const expandir = grupos.some(grupo => grupo.getAttribute('aria-expanded') !== 'true');
+    grupos.forEach(grupo => establecerEstadoExpansorReporte(grupo, expandir));
+    actualizarVisibilidadFilasTablaReporte(tbody);
+}
+
 async function generarReporteGrafico() {
     const filas = obtenerFilasJerarquiaReporte();
     const columna = document.getElementById('repColumnaSelect').value;
+    const graficoGrupo = document.getElementById('repGraficoGrupo').value;
+    const graficoSerie = document.getElementById('repGraficoSerie').value;
     const metrica = document.getElementById('repValorSelect').value;
+    const metricasGrafico = obtenerMetricasGraficoReporte();
     const tipoGrafico = document.getElementById('repGraficoTipo').value;
     const soloDeudores = document.getElementById('repSoloDeudores').checked;
     const fechaDesde = document.getElementById('repFechaDesde').value;
@@ -3209,12 +3446,25 @@ async function generarReporteGrafico() {
         alert('No tienes permiso para consultar una o más métricas seleccionadas.');
         return;
     }
+    const metricasPermitidasGrafico = metricasGraficablesReporte();
+    if (!metricasGrafico.length ||
+        !metricasGrafico.every(id => metricasPermitidasGrafico.some(valor => valor.id === id))) {
+        alert('Selecciona al menos un indicador disponible para la gráfica.');
+        return;
+    }
     if (!filas.length || new Set(filas).size !== filas.length ||
         !filas.every(campo => campoIdsDisponibles.has(campo)) ||
         ![columna].filter(Boolean).every(campo => campoIdsDisponibles.has(campo)) ||
         (columna && filas.includes(columna))) {
         alert('Una de las dimensiones seleccionadas no está disponible con tus permisos actuales.');
         inicializarCatalogoReportes();
+        return;
+    }
+    const dimensionesGrafico = dimensionesGraficoReporte(filas, columna);
+    if (!dimensionesGrafico.includes(graficoGrupo) ||
+        (graficoSerie && (!dimensionesGrafico.includes(graficoSerie) || graficoSerie === graficoGrupo))) {
+        alert('Selecciona dimensiones válidas para agrupar la gráfica.');
+        actualizarSelectoresDimensionGrafico();
         return;
     }
     if (filtros.some(filtro => !campoIdsDisponibles.has(filtro.campo) ||
@@ -3246,7 +3496,7 @@ async function generarReporteGrafico() {
             throw new Error(`No se pudo cargar la lista de responsables: ${errorListaResponsablesAdmin}`);
         }
         let pagos = [];
-        const dimensionesUsadas = [...filas, columna, ...filtros.map(filtro => filtro.campo)];
+        const dimensionesUsadas = [...filas, columna, graficoGrupo, graficoSerie, ...filtros.map(filtro => filtro.campo)];
         if (valorConfigurado.financiero ||
             dimensionesUsadas.some(campo => ['estado_financiero', 'saldo_pendiente'].includes(campo)) ||
             soloDeudores) {
@@ -3284,6 +3534,17 @@ async function generarReporteGrafico() {
                 if (filtro.operador === 'distinto') return valorCampo !== valorFiltro;
                 return valorCampo === valorFiltro;
             });
+        });
+        const gruposGrafico = new Map();
+        inscritosFiltrados.forEach(inscrito => {
+            const grupo = String(obtenerValorCampoReporte(inscrito, graficoGrupo, pagosPorInscrito) ?? '') || 'Sin valor';
+            const serie = graficoSerie
+                ? String(obtenerValorCampoReporte(inscrito, graficoSerie, pagosPorInscrito) ?? '') || 'Sin valor'
+                : 'Total';
+            if (!gruposGrafico.has(grupo)) gruposGrafico.set(grupo, new Map());
+            const series = gruposGrafico.get(grupo);
+            if (!series.has(serie)) series.set(serie, []);
+            series.get(serie).push(inscrito);
         });
         inscritosFiltrados.forEach(inscrito => {
             const valoresFila = filas.map(campo =>
@@ -3325,7 +3586,6 @@ async function generarReporteGrafico() {
         const columnasOrdenadas = columna
             ? [...columnas].sort((a, b) => a.localeCompare(b, 'es'))
             : [];
-        const columnasGrafico = columna ? columnasOrdenadas : ['Total'];
         const totalPorColumna = new Map(columnasOrdenadas.map(nombre => [
             nombre,
             resumirGrupoReporte(registrosPorColumna.get(nombre), metrica, pagosPorInscrito)
@@ -3335,9 +3595,22 @@ async function generarReporteGrafico() {
             camposDisponibles.find(campo => campo.id === id)?.label || id
         );
         const nombreColumna = camposDisponibles.find(campo => campo.id === columna)?.label || 'Total';
-        let html = `<table class="w-full text-left border-collapse my-2 min-w-max">
+        const nombreGrupoGrafico = camposDisponibles.find(campo => campo.id === graficoGrupo)?.label || graficoGrupo;
+        const nombreSerieGrafico = camposDisponibles.find(campo => campo.id === graficoSerie)?.label || graficoSerie;
+        const nivelesExpandibles = new Set(filasOrdenadas
+            .filter(([, grupo]) => grupo.nivel < filas.length)
+            .map(([, grupo]) => grupo.nivel));
+        let html = `${filas.length > 1
+            ? '<p class="mb-2 text-[11px] text-gray-500">Usa las flechas de cada grupo o los controles en los encabezados para contraer y expandir filas.</p>'
+            : ''}<table class="w-full text-left border-collapse my-2 min-w-max">
             <thead class="bg-gray-100 text-gray-700"><tr>
-                ${nombresFilas.map(nombre => `<th class="p-2 border">${escaparHtmlReporte(nombre)}</th>`).join('')}
+                ${nombresFilas.map((nombre, indice) => {
+                    const nivel = indice + 1;
+                    const controlMaestro = nivelesExpandibles.has(nivel)
+                        ? `<button type="button" data-reporte-nivel="${nivel}" data-reporte-nombre-columna="${escaparHtmlReporte(nombre)}" aria-expanded="true" aria-label="Contraer todos los grupos de ${escaparHtmlReporte(nombre)}" title="Contraer todos los grupos de ${escaparHtmlReporte(nombre)}" onclick="alternarNivelFilasTablaReporte(this)" class="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md px-1.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i><span>Contraer grupos</span></button>`
+                        : '';
+                    return `<th class="min-w-[8rem] p-2 border"><div class="flex flex-col items-start">${escaparHtmlReporte(nombre)}${controlMaestro}</div></th>`;
+                }).join('')}
                 ${columnasOrdenadas.map(nombre => `<th class="p-2 border text-right">${escaparHtmlReporte(nombre)}</th>`).join('')}
                 <th class="p-2 border text-right bg-indigo-50">Total</th>
             </tr></thead><tbody>`;
@@ -3347,9 +3620,16 @@ async function generarReporteGrafico() {
             const esSubtotal = grupo.nivel < filas.length;
             const claseFila = esSubtotal ? 'bg-indigo-50/60 font-bold' : '';
             const valoresCsv = [...grupo.valores, ...Array(filas.length - grupo.nivel).fill('')];
-            html += `<tr class="${claseFila}">`;
+            html += `<tr class="${claseFila}" data-reporte-fila data-reporte-ruta="${escaparHtmlReporte(JSON.stringify(grupo.valores))}">`;
             grupo.valores.forEach((valor, indice) => {
-                html += `<td class="p-2 border ${indice === grupo.nivel - 1 ? 'text-indigo-950' : 'text-gray-600'}">${escaparHtmlReporte(valor)}</td>`;
+                const esCeldaGrupo = indice === grupo.nivel - 1;
+                const controlGrupo = esCeldaGrupo && esSubtotal
+                    ? `<button type="button" data-reporte-expansor data-reporte-etiqueta="${escaparHtmlReporte(valor)}" aria-expanded="true" aria-label="Contraer filas de ${escaparHtmlReporte(valor)}" title="Contraer filas de ${escaparHtmlReporte(valor)}" onclick="alternarFilasGrupoReporte(this)" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-indigo-700 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>`
+                    : '';
+                const contenidoValor = esCeldaGrupo && esSubtotal
+                    ? `<div class="flex min-w-0 items-center justify-between gap-2"><span class="min-w-0 break-words">${escaparHtmlReporte(valor)}</span>${controlGrupo}</div>`
+                    : escaparHtmlReporte(valor);
+                html += `<td class="p-2 border ${esCeldaGrupo ? 'text-indigo-950' : 'text-gray-600'}">${contenidoValor}</td>`;
             });
             for (let nivel = grupo.nivel; nivel < filas.length; nivel++) {
                 html += '<td class="p-2 border"></td>';
@@ -3384,7 +3664,8 @@ async function generarReporteGrafico() {
             const operador = { igual: '=', contiene: 'contiene', distinto: '≠' }[filtro.operador];
             return `${campo} ${operador} "${filtro.valor}"`;
         }).join(' · ');
-        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha}${filtrosResumen ? ` · filtros: ${escaparHtmlReporte(filtrosResumen)}` : ''} · ${filasOrdenadas.length} grupos jerárquicos${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
+        const serieGraficoAplicada = graficoSerie && !['pie', 'doughnut'].includes(tipoGrafico);
+        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha}${filtrosResumen ? ` · filtros: ${escaparHtmlReporte(filtrosResumen)}` : ''} · ${filasOrdenadas.length} grupos jerárquicos${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · gráfica agrupada por ${escaparHtmlReporte(nombreGrupoGrafico)}${serieGraficoAplicada ? ` y separada por ${escaparHtmlReporte(nombreSerieGrafico)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
         divResumen.innerHTML = html;
         reporteCsvActual = {
             encabezados: [
@@ -3395,46 +3676,97 @@ async function generarReporteGrafico() {
             filas: filasCsv
         };
         document.getElementById('btnExportarReporte').classList.toggle('hidden', !tienePermisoAdmin('reportesExportar'));
+        const tbodyReporte = divResumen.querySelector('table tbody');
+        if (tbodyReporte) actualizarVisibilidadFilasTablaReporte(tbodyReporte);
 
-        if (instanciaGrafico) instanciaGrafico.destroy();
-        const colores = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#64748b'];
-        const filasGrafico = filasOrdenadas.filter(([, grupo]) => grupo.nivel === filas.length);
-        const etiquetasGrafico = filasGrafico.map(([, grupo]) => grupo.valores.join(' / '));
-        const datasets = tipoGrafico === 'pie' || tipoGrafico === 'doughnut'
-            ? [{
-                label: valorConfigurado.label,
-                data: filasGrafico.map(([clave]) => metrica === 'nombres_personas'
-                    ? grupos.get(clave).registros.length
-                    : resumirGrupoReporte(grupos.get(clave).registros, metrica, pagosPorInscrito)),
-                backgroundColor: filasGrafico.map((_, indice) => colores[indice % colores.length])
-            }]
-            : columnasGrafico.map((nombre, indice) => ({
-                label: nombre,
-                data: filasGrafico.map(([clave]) => {
-                    const grupo = grupos.get(clave);
-                    const registros = columna ? grupo.columnas.get(nombre) || [] : grupo.registros;
-                    return metrica === 'nombres_personas'
-                        ? registros.length
-                        : resumirGrupoReporte(registros, metrica, pagosPorInscrito);
-                }),
-                backgroundColor: colores[indice % colores.length],
-                borderColor: colores[indice % colores.length],
-                borderWidth: tipoGrafico === 'line' ? 2 : 0,
-                fill: false
-            }));
+        const gruposGraficoOrdenados = [...gruposGrafico.entries()]
+            .sort(([a], [b]) => a.localeCompare(b, 'es'));
+        const gruposGraficoEtiquetas = gruposGraficoOrdenados.map(([nombre]) => nombre);
+        const seriesGrafico = graficoSerie
+            ? [...new Set(gruposGraficoOrdenados.flatMap(([, series]) => [...series.keys()]))]
+                .sort((a, b) => a.localeCompare(b, 'es'))
+            : ['Total'];
+        instanciasGraficosReporte.forEach(grafico => grafico.destroy());
+        instanciasGraficosReporte = [];
+        const contenedorGraficos = document.getElementById('contenedorGraficosReporte');
+        if (!gruposGraficoOrdenados.length) {
+            contenedorGraficos.innerHTML = '<p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No hay datos para graficar con los filtros seleccionados.</p>';
+        } else {
+            const colores = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#64748b'];
+            contenedorGraficos.replaceChildren();
+            metricasGrafico.forEach(metricaGrafico => {
+                const configuracionMetrica = VALORES_REPORTE.find(valor => valor.id === metricaGrafico);
+                const esFinanciera = !!configuracionMetrica?.financiero;
+                const panel = document.createElement('section');
+                panel.className = 'rounded-xl border border-gray-200 bg-gray-50 p-4';
+                const titulo = document.createElement('h4');
+                titulo.className = 'mb-2 text-sm font-bold text-gray-800';
+                titulo.textContent = configuracionMetrica?.label || metricaGrafico;
+                const graficoContenedor = document.createElement('div');
+                graficoContenedor.className = 'h-72';
+                const canvas = document.createElement('canvas');
+                canvas.setAttribute('aria-label', `Gráfica: ${titulo.textContent}`);
+                canvas.setAttribute('role', 'img');
+                graficoContenedor.append(canvas);
+                panel.append(titulo, graficoContenedor);
 
-        instanciaGrafico = new Chart(document.getElementById('canvasGraficoReporte').getContext('2d'), {
-            type: tipoGrafico,
-            data: { labels: etiquetasGrafico, datasets },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: tipoGrafico === 'bar' || tipoGrafico === 'line'
-                    ? { y: { beginAtZero: true } }
-                    : {},
-                plugins: { legend: { position: 'bottom' } }
-            }
-        });
+                const etiquetasGrafico = gruposGraficoEtiquetas;
+                const datasets = tipoGrafico === 'pie' || tipoGrafico === 'doughnut'
+                    ? [{
+                        label: configuracionMetrica?.label || metricaGrafico,
+                        data: gruposGraficoOrdenados.map(([, series]) =>
+                            resumirGrupoReporte([...series.values()].flat(), metricaGrafico, pagosPorInscrito)),
+                        backgroundColor: gruposGraficoOrdenados.map((_, indice) => colores[indice % colores.length])
+                    }]
+                    : seriesGrafico.map((nombre, indice) => ({
+                        label: nombre === 'Total' ? (configuracionMetrica?.label || metricaGrafico) : nombre,
+                        data: gruposGraficoOrdenados.map(([, series]) => {
+                            const registros = series.get(nombre) || [];
+                            return resumirGrupoReporte(registros, metricaGrafico, pagosPorInscrito);
+                        }),
+                        backgroundColor: colores[indice % colores.length],
+                        borderColor: colores[indice % colores.length],
+                        borderWidth: tipoGrafico === 'line' ? 2 : 0,
+                        fill: false
+                    }));
+                contenedorGraficos.append(panel);
+                const grafico = new Chart(canvas.getContext('2d'), {
+                    type: tipoGrafico,
+                    data: { labels: etiquetasGrafico, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: tipoGrafico === 'bar' || tipoGrafico === 'line'
+                            ? {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: valor => esFinanciera
+                                            ? `Bs ${Number(valor).toLocaleString('es-BO')}`
+                                            : Number(valor).toLocaleString('es-BO')
+                                    }
+                                }
+                            }
+                            : {},
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: {
+                                callbacks: {
+                                    label: contexto => {
+                                        const valor = Number(contexto.parsed?.y ?? contexto.parsed ?? contexto.raw) || 0;
+                                        const texto = esFinanciera
+                                            ? `Bs ${valor.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                            : valor.toLocaleString('es-BO');
+                                        return `${contexto.dataset.label}: ${texto}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+                instanciasGraficosReporte.push(grafico);
+            });
+        }
     } catch (error) {
         console.error('Error generando reporte:', error);
         divResumen.innerHTML = '<p class="text-red-600 font-semibold">No se pudo generar el reporte. Revisa la conexión y vuelve a intentarlo.</p>';
