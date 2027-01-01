@@ -122,7 +122,7 @@ function inicializarAdministracionEquipos() {
     const puedeCronograma = superAdmin || permisosAdmin.cronogramaVer ||
         permisosAdmin.cronogramaEditar || permisosAdmin.cronogramaConfig;
     document.getElementById('navCapitanes').style.display = (puedeCapitanes || puedeConfigurarCampos) ? 'block' : 'none';
-    document.getElementById('navParticipantes').style.display = puedeParticipantes ? 'block' : 'none';
+    document.getElementById('navParticipantes').style.display = puedeParticipantes ? 'flex' : 'none';
     document.getElementById('btnImportarRoster').classList.toggle('hidden', !puedeParticipantes);
     document.getElementById('navCronograma').style.display = puedeCronograma ? 'block' : 'none';
     document.getElementById('resumenCapitanesConfigurados').classList.toggle('hidden', !puedeCapitanes);

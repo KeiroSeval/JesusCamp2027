@@ -10,7 +10,11 @@ const source = fs.readFileSync(
 );
 const context = vm.createContext({ console });
 vm.runInContext(
-    `${source}\nglobalThis.calcularResultadoDesdeEventos = calcularResultadoDesdeEventos;`,
+    `${source}
+globalThis.calcularResultadoDesdeEventos = calcularResultadoDesdeEventos;
+globalThis.ordenarPartidosCompetencia = ordenarPartidosCompetencia;
+globalThis.siguienteOrdenPartido = siguienteOrdenPartido;
+globalThis.filtrarEventosPartido = filtrarEventosPartido;`,
     context
 );
 const calcularResultado = context.calcularResultadoDesdeEventos;
@@ -85,4 +89,35 @@ test('rejects incomplete volleyball sets and points after a winner is decided', 
         ...Array.from({ length: 3 }, () => ({ partido_id: 'partido-3', set_numero: 2, equipo: 'Alfa', tipo: 'punto' })),
         { partido_id: 'partido-3', set_numero: 3, equipo: 'Alfa', tipo: 'punto' }
     ]), /después de que el partido ya tenía un ganador/);
+});
+
+test('orders matches by scheduled date and allows manual ordering within each date bucket', () => {
+    const partidos = [
+        { id: 'sin-fecha-2', orden: 1, created_at: '2026-01-02' },
+        { id: 'fecha-2', fecha: '2026-03-02', orden: 0 },
+        { id: 'fecha-1-2', fecha: '2026-03-01', orden: 1 },
+        { id: 'fecha-1-1', fecha: '2026-03-01', orden: 0 },
+        { id: 'sin-fecha-1', orden: 0, created_at: '2026-01-01' }
+    ];
+
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(context.ordenarPartidosCompetencia(partidos.map(partido => ({ ...partido }))).map(partido => partido.id))),
+        ['fecha-1-1', 'fecha-1-2', 'fecha-2', 'sin-fecha-1', 'sin-fecha-2']
+    );
+    assert.equal(context.siguienteOrdenPartido(partidos, '2026-03-01'), 2);
+    assert.equal(context.siguienteOrdenPartido(partidos, null), 2);
+});
+
+test('filters the open match event list without dropping the global events', () => {
+    const eventos = [
+        { id: 'e1', partido_id: 'p1' },
+        { id: 'e2', partido_id: 'p2' },
+        { id: 'e3', partido_id: 'p1' }
+    ];
+
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(context.filtrarEventosPartido(eventos, 'p1'))),
+        [eventos[0], eventos[2]]
+    );
+    assert.equal(eventos.length, 3);
 });

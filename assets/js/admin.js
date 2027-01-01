@@ -2,6 +2,7 @@ const SUPABASE_URL = 'https://bpwsdgkafjnsgfilbfgg.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwd3NkZ2thZmpuc2dmaWxiZmdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODM1NzUsImV4cCI6MjEwNzc1OTU3NX0.rnSg8vNFpAuwNfECYwfyynERKwv3CJ7CGZRhAKbyDDM';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let fuenteReporteActual = 'inscritos';
 
 function escaparHtml(valor) {
     return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
@@ -14,9 +15,15 @@ function escaparHtml(valor) {
 }
 
 function obtenerCamposDisponiblesReporte(inscritos = listaInscritosGlobal) {
-    const campos = CAMPOS_REPORTE.filter(campo =>
+    const catalogo = fuenteReporteActual === 'acciones'
+        ? CAMPOS_REPORTE_ACCIONES
+        : fuenteReporteActual === 'resultados'
+            ? CAMPOS_REPORTE_RESULTADOS
+            : CAMPOS_REPORTE;
+    const campos = catalogo.filter(campo =>
         !campo.permiso || tienePermisoAdmin(campo.permiso)
     );
+    if (fuenteReporteActual !== 'inscritos') return campos;
     if (!tienePermisoAdmin('inscritosVer')) return campos;
 
     const camposPersonalizados = new Set();
@@ -193,6 +200,41 @@ const VALORES_REPORTE = [
     { id: 'precio_inscripcion', label: 'Total de inscripciones (Bs)', financiero: true },
     { id: 'promedio_inscripcion', label: 'Precio promedio de inscripción (Bs)', financiero: true },
     { id: 'saldo_pendiente', label: 'Saldo pendiente total (Bs)', financiero: true }
+];
+const CAMPOS_REPORTE_ACCIONES = [
+    { id: 'campeonato', label: 'Campeonato' },
+    { id: 'fecha', label: 'Fecha de la acción' },
+    { id: 'partido', label: 'Partido' },
+    { id: 'fase', label: 'Fase' },
+    { id: 'equipo', label: 'Equipo de la acción' },
+    { id: 'equipo_punto', label: 'Equipo que suma el punto' },
+    { id: 'jugador', label: 'Jugador/a' },
+    { id: 'tipo_accion', label: 'Tipo de acción' },
+    { id: 'momento', label: 'Minuto / set' }
+];
+const CAMPOS_REPORTE_RESULTADOS = [
+    { id: 'campeonato', label: 'Campeonato' },
+    { id: 'fecha', label: 'Fecha del partido' },
+    { id: 'partido', label: 'Partido' },
+    { id: 'fase', label: 'Fase' },
+    { id: 'equipo', label: 'Equipo' },
+    { id: 'oponente', label: 'Oponente' },
+    { id: 'resultado', label: 'Resultado del equipo' },
+    { id: 'marcador_favor', label: 'Marcador a favor (goles / sets)' },
+    { id: 'marcador_contra', label: 'Marcador en contra (goles / sets)' }
+];
+const VALORES_REPORTE_ACCIONES = [
+    { id: 'acciones', label: 'Cantidad de acciones' },
+    { id: 'goles', label: 'Goles' },
+    { id: 'puntos', label: 'Puntos a favor' }
+];
+const VALORES_REPORTE_RESULTADOS = [
+    { id: 'partidos', label: 'Partidos finalizados (por equipo)' },
+    { id: 'victorias', label: 'Victorias' },
+    { id: 'empates', label: 'Empates' },
+    { id: 'derrotas', label: 'Derrotas' },
+    { id: 'marcador_favor', label: 'Marcador a favor (goles / sets)' },
+    { id: 'marcador_contra', label: 'Marcador en contra (goles / sets)' }
 ];
 const CAMPOS_INSCRITOS_ESTANDAR = new Set([
     'id', 'ci', 'nombre_completo', 'genero', 'fecha_nacimiento', 'es_menor', 'telefono',
@@ -1234,9 +1276,12 @@ async function procesarEdicion(idSol, estado) {
 function cambiarPestana(tab) {
     const pestanasPermitidas = ['solicitudes', 'cartas', 'inscritos', 'gestiones', 'campos', 'categorias', 'ingresos', 'competencias', 'egresos', 'reportes', 'usuarios', 'roles', 'auditoria', 'sugerencias', 'reglas', 'capitanes', 'participantes', 'cronograma'];
     if (!pestanasPermitidas.includes(tab)) return;
+    if (tab === 'competencias' && !tienePermisoAdmin('competencias')) return;
+    if (tab === 'participantes' && !tienePermisoAdmin('participantes') &&
+        !tienePermisoAdmin('competencias')) return;
 
     const sufijo = tab.charAt(0).toUpperCase() + tab.slice(1);
-    const btnActivo = document.getElementById(`nav${sufijo}`);
+    const btnActivo = document.getElementById(tab === 'participantes' ? 'navParticipantes' : `nav${sufijo}`);
     const contenidoActivo = document.getElementById(`tab${sufijo}`);
     if (!btnActivo || !contenidoActivo || getComputedStyle(btnActivo).display === 'none') return;
 
@@ -1246,9 +1291,19 @@ function cambiarPestana(tab) {
         b.classList.add('bg-white', 'text-gray-600');
         b.removeAttribute('aria-current');
     });
+    document.querySelectorAll('[data-competencia-participantes]').forEach(boton => {
+        boton.classList.remove('is-active');
+        boton.removeAttribute('aria-current');
+    });
 
-    btnActivo.classList.remove('bg-white', 'text-gray-600');
-    btnActivo.classList.add('bg-gray-900', 'text-white');
+    if (tab === 'participantes') {
+        btnActivo.classList.add('is-active');
+        document.getElementById('submenuCompetencias')?.classList.remove('hidden');
+        document.getElementById('navCompetencias')?.setAttribute('aria-expanded', 'true');
+    } else {
+        btnActivo.classList.remove('bg-white', 'text-gray-600');
+        btnActivo.classList.add('bg-gray-900', 'text-white');
+    }
     btnActivo.setAttribute('aria-current', 'page');
     contenidoActivo.classList.remove('hidden');
     document.getElementById('dashboardCards')?.classList.toggle('hidden', tab !== 'solicitudes');
@@ -1293,6 +1348,9 @@ function cambiarPestana(tab) {
     }
     if (tab === 'sugerencias') {
         cargarSugerenciasAdmin();
+    }
+    if (tab === 'participantes' && typeof cargarRosterAdmin === 'function') {
+        cargarRosterAdmin().catch(error => console.error('Error actualizando participantes:', error));
     }
     if (tab === 'competencias') {
         inicializarCompetencias();
@@ -1904,7 +1962,15 @@ async function completarInicioSesionAdmin(admin, passwordHash, globalUserId) {
         await cargarPlantillasSelect();
         const primeraPestanaDisponible = Array.from(document.querySelectorAll('.tab-btn'))
             .find(boton => getComputedStyle(boton).display !== 'none');
-        if (primeraPestanaDisponible) cambiarPestana(primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase());
+        if (primeraPestanaDisponible) {
+            const pestanaInicial = primeraPestanaDisponible.id.replace(/^nav/, '').toLowerCase();
+            if (pestanaInicial === 'competencias' && !tienePermisoAdmin('competencias') &&
+                tienePermisoAdmin('participantes')) {
+                cambiarPestana('participantes');
+            } else {
+                cambiarPestana(pestanaInicial);
+            }
+        }
 
         document.getElementById('txtAdminInfo').innerText = `${admin.nombre}`;
         document.getElementById('btnToggleSidebar').classList.remove('hidden');
@@ -1969,8 +2035,14 @@ function aplicarPermisosVisuales() {
     document.getElementById('tablaHistorialIngresos').classList.toggle('hidden', !(esSuper || permisosAdmin.ingresosVer));
     document.getElementById('navIngresos').style.display = (esSuper || permisosAdmin.ingresosVer || permisosAdmin.ingresosCrear || permisosAdmin.ingresosConfig) ? 'block' : 'none';
     const puedeGestionarCompetencias = esSuper || permisosAdmin.competencias;
-    document.getElementById('navCompetenciasGroup').style.display = puedeGestionarCompetencias ? 'block' : 'none';
-    document.getElementById('navCompetencias').style.display = puedeGestionarCompetencias ? 'flex' : 'none';
+    const puedeVerParticipantes = esSuper || permisosAdmin.participantes || puedeGestionarCompetencias;
+    document.getElementById('navCompetenciasGroup').style.display =
+        (puedeGestionarCompetencias || puedeVerParticipantes) ? 'block' : 'none';
+    document.getElementById('navCompetencias').style.display =
+        (puedeGestionarCompetencias || puedeVerParticipantes) ? 'flex' : 'none';
+    document.querySelectorAll('[data-requiere-competencias]').forEach(elemento => {
+        elemento.style.display = puedeGestionarCompetencias ? '' : 'none';
+    });
     const puedeVerEgresos = esSuper || permisosAdmin.egresosVer;
     const puedeCrearEgresos = esSuper || permisosAdmin.egresosCrear;
     const puedeEditarEgresos = esSuper || permisosAdmin.egresosEditar;
@@ -1991,7 +2063,7 @@ function aplicarPermisosVisuales() {
     document.getElementById('navReglas').style.display = (esSuper || permisosAdmin.reglas) ? 'block' : 'none';
     document.getElementById('navCartas').style.display = (esSuper || permisosAdmin.solicitudes) ? 'block' : 'none';
     document.getElementById('navCapitanes').style.display = (esSuper || permisosAdmin.capitanes || permisosAdmin.capitanesConfig) ? 'block' : 'none';
-    document.getElementById('navParticipantes').style.display = (esSuper || permisosAdmin.participantes || permisosAdmin.competencias) ? 'block' : 'none';
+    document.getElementById('navParticipantes').style.display = puedeVerParticipantes ? 'flex' : 'none';
     document.getElementById('navCronograma').style.display = (esSuper || permisosAdmin.cronogramaVer ||
         permisosAdmin.cronogramaEditar || permisosAdmin.cronogramaConfig) ? 'block' : 'none';
 }
@@ -2539,11 +2611,29 @@ function alternarEditorReporte() {
 }
 
 function metricasGraficablesReporte() {
-    return VALORES_REPORTE.filter(valor =>
+    return obtenerValoresDisponiblesReporte().filter(valor =>
         valor.id !== 'nombres_personas' &&
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
+}
+
+function obtenerValoresDisponiblesReporte() {
+    if (fuenteReporteActual === 'acciones') return VALORES_REPORTE_ACCIONES;
+    if (fuenteReporteActual === 'resultados') return VALORES_REPORTE_RESULTADOS;
+    return VALORES_REPORTE;
+}
+
+function cambiarFuenteReporte() {
+    const fuenteSolicitada = document.getElementById('repFuenteSelect')?.value || 'inscritos';
+    if (!['inscritos', 'acciones', 'resultados'].includes(fuenteSolicitada) ||
+        (fuenteSolicitada !== 'inscritos' && !tienePermisoAdmin('competencias'))) {
+        alert('No tienes permiso para consultar reportes de competencias.');
+        document.getElementById('repFuenteSelect').value = fuenteReporteActual;
+        return;
+    }
+    fuenteReporteActual = fuenteSolicitada;
+    inicializarCatalogoReportes();
 }
 
 function obtenerMetricasGraficoReporte() {
@@ -2626,6 +2716,7 @@ async function guardarPlantillaReporte() {
     }
 
     const config = {
+        fuente: fuenteReporteActual,
         filas: obtenerFilasJerarquiaReporte(),
         columna: document.getElementById('repColumnaSelect').value,
         valor: document.getElementById('repValorSelect').value,
@@ -2747,8 +2838,17 @@ async function cargarPlantillaReporte(id) {
         return;
     }
     const c = plantilla.configuracion;
+    const fuenteSolicitada = typeof c.fuente === 'string' ? c.fuente : 'inscritos';
+    if (!['inscritos', 'acciones', 'resultados'].includes(fuenteSolicitada) ||
+        (fuenteSolicitada !== 'inscritos' && !tienePermisoAdmin('competencias'))) {
+        alert('Esta plantilla usa una fuente de datos que no está disponible con tus permisos actuales.');
+        return;
+    }
+    fuenteReporteActual = fuenteSolicitada;
+    document.getElementById('repFuenteSelect').value = fuenteSolicitada;
+    inicializarCatalogoReportes();
     const camposPermitidos = new Set(obtenerCamposDisponiblesReporte().map(campo => campo.id));
-    const metricasPermitidas = VALORES_REPORTE.filter(valor =>
+    const metricasPermitidas = obtenerValoresDisponiblesReporte().filter(valor =>
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
@@ -2778,6 +2878,7 @@ async function cargarPlantillaReporte(id) {
         !dimensiones.includes(graficoGrupo) ||
         (graficoSerie && (!dimensiones.includes(graficoSerie) || graficoSerie === graficoGrupo)) ||
         (columna && filas.includes(columna)) ||
+        (fuenteSolicitada !== 'inscritos' && c.soloDeudores) ||
         (c.soloDeudores && !tienePermisoAdmin('verFinanzas'))) {
         alert('Esta plantilla contiene campos que no están disponibles con tus permisos actuales.');
         return;
@@ -2866,6 +2967,8 @@ function normalizarPlantillaLocalReporte(configuracion) {
         : agrupacionPredeterminada.serie;
     const filtros = Array.isArray(configuracion.filtros) ? configuracion.filtros : [];
     return {
+        fuente: ['inscritos', 'acciones', 'resultados'].includes(configuracion.fuente)
+            ? configuracion.fuente : 'inscritos',
         filas: filasNormalizadas,
         columna,
         valor: typeof configuracion.valor === 'string' ? configuracion.valor : 'personas',
@@ -2967,6 +3070,18 @@ function escaparHtmlReporte(valor) {
 }
 
 function inicializarCatalogoReportes() {
+    const selectorFuente = document.getElementById('repFuenteSelect');
+    if (fuenteReporteActual !== 'inscritos' && !tienePermisoAdmin('competencias')) {
+        fuenteReporteActual = 'inscritos';
+    }
+    if (selectorFuente) {
+        selectorFuente.value = fuenteReporteActual;
+        Array.from(selectorFuente.options).forEach(opcion => {
+            if (opcion.value === 'acciones' || opcion.value === 'resultados') {
+                opcion.disabled = !tienePermisoAdmin('competencias');
+            }
+        });
+    }
     const camposDisponibles = obtenerCamposDisponiblesReporte();
     const panelGraficas = document.getElementById('panelGraficasReporte');
     if (panelGraficas && panelGraficas.dataset.resizeListener !== 'true') {
@@ -2977,10 +3092,11 @@ function inicializarCatalogoReportes() {
         });
         panelGraficas.dataset.resizeListener = 'true';
     }
-    const metricas = VALORES_REPORTE.filter(valor =>
+    const metricas = obtenerValoresDisponiblesReporte().filter(valor =>
         (!valor.financiero || tienePermisoAdmin('verFinanzas')) &&
         (!valor.permiso || tienePermisoAdmin(valor.permiso))
     );
+    const metricaInicial = metricas[0]?.id || '';
 
     filasJerarquiaReporte = [camposDisponibles.some(campo => campo.id === 'equipo')
         ? 'equipo'
@@ -2994,12 +3110,16 @@ function inicializarCatalogoReportes() {
         .join('');
 
     document.getElementById('repColumnaSelect').value = '';
-    renderizarMetricasGraficoReporte(['personas']);
+    renderizarMetricasGraficoReporte([metricaInicial]);
     renderizarFilasJerarquiaReporte();
     normalizarDimensionesReporte();
     renderizarFiltrosReporte([]);
-    document.getElementById('repFiltroDeudores').classList.toggle('hidden', !tienePermisoAdmin('verFinanzas'));
-    document.getElementById('repValorSelect').value = 'personas';
+    document.getElementById('repFiltroDeudores').classList.toggle(
+        'hidden',
+        fuenteReporteActual !== 'inscritos' || !tienePermisoAdmin('verFinanzas')
+    );
+    document.getElementById('repSoloDeudores').checked = false;
+    document.getElementById('repValorSelect').value = metricaInicial;
     document.getElementById('btnGuardarPlantillaReporte').classList.toggle('hidden', !tienePermisoAdmin('reportesCrear'));
     document.getElementById('btnExportarReporte').classList.toggle(
         'hidden',
@@ -3016,9 +3136,7 @@ function renderizarMetricasGraficoReporte(metricasSeleccionadas) {
     const seleccionadas = new Set(metricasSeleccionadas.filter(id =>
         permitidas.some(metrica => metrica.id === id)
     ));
-    if (!seleccionadas.size && permitidas.some(metrica => metrica.id === 'personas')) {
-        seleccionadas.add('personas');
-    }
+    if (!seleccionadas.size && permitidas.length) seleccionadas.add(permitidas[0].id);
     contenedor.replaceChildren(...permitidas.map(metrica => {
         const etiqueta = document.createElement('label');
         etiqueta.className = 'inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-semibold text-gray-700';
@@ -3236,6 +3354,12 @@ function formatearFechaCalendarioReporte(fecha) {
 }
 
 function obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) {
+    if (fuenteReporteActual !== 'inscritos') {
+        const valor = inscrito?.[campo];
+        return valor === null || valor === undefined || valor === ''
+            ? 'Sin especificar / vacío'
+            : String(valor);
+    }
     const pagos = pagosPorInscrito.get(inscrito.id) || [];
     const pagado = pagos.reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
     const costo = obtenerCostoInscripcionReporte(inscrito);
@@ -3285,6 +3409,12 @@ function obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) {
 }
 
 function obtenerValorMetricaReporte(inscrito, metrica, pagosPorInscrito) {
+    if (fuenteReporteActual === 'acciones') {
+        return Number(inscrito?.[metrica]) || 0;
+    }
+    if (fuenteReporteActual === 'resultados') {
+        return Number(inscrito?.[metrica]) || 0;
+    }
     const pagado = (pagosPorInscrito.get(inscrito.id) || [])
         .reduce((total, pago) => total + (Number(pago.monto) || 0), 0);
     const costo = obtenerCostoInscripcionReporte(inscrito);
@@ -3316,7 +3446,11 @@ function resumirGrupoReporte(registros, metrica, pagosPorInscrito) {
 function formatearMetricaReporte(valor, metrica) {
     if (metrica === 'nombres_personas') return escaparHtmlReporte(valor || '—');
     const numero = Number(valor) || 0;
-    return metrica === 'personas' || metrica === 'personas_con_cama'
+    return [
+        'personas', 'personas_con_cama', 'acciones', 'goles', 'puntos',
+        'partidos', 'victorias', 'empates', 'derrotas', 'marcador_favor',
+        'marcador_contra'
+    ].includes(metrica)
         ? numero.toLocaleString('es-BO')
         : `Bs ${numero.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -3324,9 +3458,141 @@ function formatearMetricaReporte(valor, metrica) {
 function formatearMetricaCsvReporte(valor, metrica) {
     if (metrica === 'nombres_personas') return String(valor || '');
     const numero = Number(valor) || 0;
-    return metrica === 'personas' || metrica === 'personas_con_cama'
+    return [
+        'personas', 'personas_con_cama', 'acciones', 'goles', 'puntos',
+        'partidos', 'victorias', 'empates', 'derrotas', 'marcador_favor',
+        'marcador_contra'
+    ].includes(metrica)
         ? String(numero)
         : numero.toFixed(2);
+}
+
+const ETIQUETAS_EVENTOS_REPORTE = {
+    gol: 'Gol',
+    amarilla: 'Tarjeta amarilla',
+    roja: 'Tarjeta roja',
+    punto: 'Punto',
+    saque: 'Saque / ace',
+    bloqueo: 'Bloqueo',
+    saque_incorrecto: 'Saque incorrecto',
+    otro: 'Otro'
+};
+
+function crearRegistrosResultadosDeportivos(partidos, actividades) {
+    const actividadesPorId = new Map(actividades.map(actividad => [String(actividad.id), actividad]));
+    return partidos.flatMap(partido => {
+        const actividad = actividadesPorId.get(String(partido.actividad_id));
+        if (!actividad) return [];
+        const cerrado = partido.estado === 'finalizado' &&
+            partido.marcador_local !== null && partido.marcador_visitante !== null;
+        const local = Number(partido.marcador_local) || 0;
+        const visitante = Number(partido.marcador_visitante) || 0;
+        let ganador = cerrado
+            ? local > visitante ? 'local' : local < visitante ? 'visitante' : 'empate'
+            : '';
+        if (ganador === 'empate' &&
+            partido.penales_local !== null && partido.penales_visitante !== null &&
+            Number(partido.penales_local) !== Number(partido.penales_visitante)) {
+            ganador = Number(partido.penales_local) > Number(partido.penales_visitante)
+                ? 'local' : 'visitante';
+        }
+        return [
+            { lado: 'local', equipo: partido.equipo_local, oponente: partido.equipo_visitante, marcador_favor: local, marcador_contra: visitante },
+            { lado: 'visitante', equipo: partido.equipo_visitante, oponente: partido.equipo_local, marcador_favor: visitante, marcador_contra: local }
+        ].map(lado => {
+            const gana = cerrado && ganador === lado.lado;
+            const empata = cerrado && ganador === 'empate';
+            const pierde = cerrado && ganador !== 'empate' && ganador !== lado.lado;
+            const fechaISO = partido.fecha || obtenerFechaRegistroISO(partido.created_at);
+            return {
+                campeonato: actividad.nombre || 'Sin campeonato',
+                fecha: partido.fecha
+                    ? formatearFechaCalendarioReporte(partido.fecha)
+                    : formatearFechaReporte(partido.created_at),
+                fechaISO,
+                partido: `${partido.equipo_local} vs ${partido.equipo_visitante}`,
+                fase: partido.fase || 'Sin fase',
+                equipo: lado.equipo,
+                oponente: lado.oponente,
+                resultado: !cerrado ? 'Pendiente' : gana ? 'Victoria' : empata ? 'Empate' : 'Derrota',
+                marcador_favor: cerrado ? lado.marcador_favor : 0,
+                marcador_contra: cerrado ? lado.marcador_contra : 0,
+                partidos: cerrado ? 1 : 0,
+                victorias: gana ? 1 : 0,
+                empates: empata ? 1 : 0,
+                derrotas: pierde ? 1 : 0,
+                created_at: partido.created_at
+            };
+        });
+    });
+}
+
+function crearRegistrosAccionesDeportivas(eventos, partidos, actividades) {
+    const partidosPorId = new Map(partidos.map(partido => [String(partido.id), partido]));
+    const actividadesPorId = new Map(actividades.map(actividad => [String(actividad.id), actividad]));
+    return eventos.flatMap(evento => {
+        const partido = partidosPorId.get(String(evento.partido_id));
+        const actividad = partido && actividadesPorId.get(String(partido.actividad_id));
+        if (!partido || !actividad) return [];
+        const anota = actividad.tipo === 'futbol'
+            ? evento.tipo === 'gol'
+            : ['punto', 'saque', 'bloqueo', 'saque_incorrecto'].includes(evento.tipo);
+        const equipoPunto = !anota
+            ? '—'
+            : actividad.tipo === 'voley' && evento.tipo === 'saque_incorrecto'
+                ? evento.equipo === partido.equipo_local ? partido.equipo_visitante : partido.equipo_local
+                : evento.equipo;
+        return [{
+            campeonato: actividad.nombre || 'Sin campeonato',
+            fecha: formatearFechaReporte(evento.created_at),
+            partido: `${partido.equipo_local} vs ${partido.equipo_visitante}`,
+            fase: partido.fase || 'Sin fase',
+            equipo: evento.equipo || 'Sin equipo',
+            equipo_punto: equipoPunto,
+            jugador: evento.nombre_jugador || 'Sin jugador',
+            tipo_accion: ETIQUETAS_EVENTOS_REPORTE[evento.tipo] || evento.tipo || 'Sin acción',
+            momento: evento.minuto !== null && evento.minuto !== undefined
+                ? `Minuto ${evento.minuto}`
+                : evento.set_numero !== null && evento.set_numero !== undefined
+                    ? `Set ${evento.set_numero}` : 'Sin indicar',
+            acciones: 1,
+            goles: actividad.tipo === 'futbol' && evento.tipo === 'gol' ? 1 : 0,
+            puntos: anota ? 1 : 0,
+            created_at: evento.created_at
+        }];
+    });
+}
+
+async function cargarRegistrosDeportivosReporte() {
+    if (!tienePermisoAdmin('competencias')) {
+        throw new Error('No tienes permiso para consultar reportes de competencias.');
+    }
+    const { data: partidos, error: errorPartidos } = await db.from('jc_partidos')
+        .select('*')
+        .order('fecha', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+    if (errorPartidos) throw errorPartidos;
+    if (!Array.isArray(partidos)) throw new Error('La base de datos devolvió partidos inválidos.');
+    const actividadIds = [...new Set(partidos.map(partido => partido.actividad_id).filter(Boolean))];
+    if (!actividadIds.length) return [];
+
+    const { data: actividades, error: errorActividades } = await db.from('jc_actividades')
+        .select('id, nombre, tipo')
+        .in('id', actividadIds);
+    if (errorActividades) throw errorActividades;
+    if (!Array.isArray(actividades)) throw new Error('La base de datos devolvió campeonatos inválidos.');
+    if (fuenteReporteActual === 'resultados') {
+        return crearRegistrosResultadosDeportivos(partidos, actividades);
+    }
+
+    const partidosIds = partidos.map(partido => partido.id);
+    const { data: eventos, error: errorEventos } = await db.from('jc_eventos')
+        .select('*')
+        .in('partido_id', partidosIds)
+        .order('created_at', { ascending: true });
+    if (errorEventos) throw errorEventos;
+    if (!Array.isArray(eventos)) throw new Error('La base de datos devolvió acciones deportivas inválidas.');
+    return crearRegistrosAccionesDeportivas(eventos, partidos, actividades);
 }
 
 function descargarReporteCsv() {
@@ -3432,12 +3698,20 @@ async function generarReporteGrafico() {
     const filtros = obtenerFiltrosReporte();
     const divResumen = document.getElementById('contenedorResumenVariables');
     const puedeVerFinanzas = tienePermisoAdmin('verFinanzas');
-    const valorConfigurado = VALORES_REPORTE.find(valor => valor.id === metrica);
+    const valorConfigurado = obtenerValoresDisponiblesReporte().find(valor => valor.id === metrica);
     const camposDisponibles = obtenerCamposDisponiblesReporte();
     const campoIdsDisponibles = new Set(camposDisponibles.map(campo => campo.id));
 
     if (!tienePermisoAdmin('reportesVer')) {
         alert('No tienes permiso para consultar reportes.');
+        return;
+    }
+    if (fuenteReporteActual !== 'inscritos' && !tienePermisoAdmin('competencias')) {
+        alert('No tienes permiso para consultar reportes de competencias.');
+        return;
+    }
+    if (fuenteReporteActual !== 'inscritos' && soloDeudores) {
+        alert('El filtro de saldo pendiente solo está disponible para inscripciones.');
         return;
     }
     if (!valorConfigurado || (valorConfigurado.financiero && !puedeVerFinanzas) ||
@@ -3481,25 +3755,34 @@ async function generarReporteGrafico() {
     reporteCsvActual = null;
     document.getElementById('btnExportarReporte').classList.add('hidden');
     try {
-        const puedeVerResponsables = tienePermisoAdmin('reportesResponsables');
-        const parametrosAdminReporte = {
-            p_admin_id: String(adminSesion?.id || ''),
-            p_password_hash: adminHashSesion
-        };
-        const resultadoInscritos = await db.rpc('jc_admin_reportes_inscritos', parametrosAdminReporte);
-        if (resultadoInscritos.error) throw resultadoInscritos.error;
-        if (!Array.isArray(resultadoInscritos.data)) {
-            throw new Error('La base de datos devolvió una lista de inscritos inválida.');
-        }
-        const inscritos = resultadoInscritos.data;
-        if (puedeVerResponsables && errorListaResponsablesAdmin) {
-            throw new Error(`No se pudo cargar la lista de responsables: ${errorListaResponsablesAdmin}`);
-        }
+        let registrosReporte;
         let pagos = [];
+        if (fuenteReporteActual === 'inscritos') {
+            const puedeVerResponsables = tienePermisoAdmin('reportesResponsables');
+            const parametrosAdminReporte = {
+                p_admin_id: String(adminSesion?.id || ''),
+                p_password_hash: adminHashSesion
+            };
+            const resultadoInscritos = await db.rpc('jc_admin_reportes_inscritos', parametrosAdminReporte);
+            if (resultadoInscritos.error) throw resultadoInscritos.error;
+            if (!Array.isArray(resultadoInscritos.data)) {
+                throw new Error('La base de datos devolvió una lista de inscritos inválida.');
+            }
+            registrosReporte = resultadoInscritos.data;
+            if (puedeVerResponsables && errorListaResponsablesAdmin) {
+                throw new Error(`No se pudo cargar la lista de responsables: ${errorListaResponsablesAdmin}`);
+            }
+        } else {
+            registrosReporte = await cargarRegistrosDeportivosReporte();
+        }
         const dimensionesUsadas = [...filas, columna, graficoGrupo, graficoSerie, ...filtros.map(filtro => filtro.campo)];
-        if (valorConfigurado.financiero ||
+        if (fuenteReporteActual === 'inscritos' && (valorConfigurado.financiero ||
             dimensionesUsadas.some(campo => ['estado_financiero', 'saldo_pendiente'].includes(campo)) ||
-            soloDeudores) {
+            soloDeudores)) {
+            const parametrosAdminReporte = {
+                p_admin_id: String(adminSesion?.id || ''),
+                p_password_hash: adminHashSesion
+            };
             const resultadoPagos = await db.rpc('jc_admin_reportes_pagos_aprobados', parametrosAdminReporte);
             if (resultadoPagos.error) throw resultadoPagos.error;
             if (!Array.isArray(resultadoPagos.data)) {
@@ -3517,8 +3800,10 @@ async function generarReporteGrafico() {
         const grupos = new Map();
         const columnas = new Set();
         const registrosPorColumna = new Map();
-        const inscritosFiltrados = inscritos.filter(inscrito => {
-            const fechaRegistro = obtenerFechaRegistroISO(inscrito.created_at);
+        const registrosFiltrados = registrosReporte.filter(inscrito => {
+            const fechaRegistro = fuenteReporteActual !== 'inscritos' && inscrito.fechaISO
+                ? String(inscrito.fechaISO).slice(0, 10)
+                : obtenerFechaRegistroISO(inscrito.created_at);
             if (fechaDesde && (!fechaRegistro || fechaRegistro < fechaDesde)) return false;
             if (fechaHasta && (!fechaRegistro || fechaRegistro > fechaHasta)) return false;
             if (soloDeudores) {
@@ -3536,7 +3821,7 @@ async function generarReporteGrafico() {
             });
         });
         const gruposGrafico = new Map();
-        inscritosFiltrados.forEach(inscrito => {
+        registrosFiltrados.forEach(inscrito => {
             const grupo = String(obtenerValorCampoReporte(inscrito, graficoGrupo, pagosPorInscrito) ?? '') || 'Sin valor';
             const serie = graficoSerie
                 ? String(obtenerValorCampoReporte(inscrito, graficoSerie, pagosPorInscrito) ?? '') || 'Sin valor'
@@ -3546,7 +3831,7 @@ async function generarReporteGrafico() {
             if (!series.has(serie)) series.set(serie, []);
             series.get(serie).push(inscrito);
         });
-        inscritosFiltrados.forEach(inscrito => {
+        registrosFiltrados.forEach(inscrito => {
             const valoresFila = filas.map(campo =>
                 String(obtenerValorCampoReporte(inscrito, campo, pagosPorInscrito) ?? '')
             );
@@ -3590,7 +3875,7 @@ async function generarReporteGrafico() {
             nombre,
             resumirGrupoReporte(registrosPorColumna.get(nombre), metrica, pagosPorInscrito)
         ]));
-        const totalGeneral = resumirGrupoReporte(inscritosFiltrados, metrica, pagosPorInscrito);
+        const totalGeneral = resumirGrupoReporte(registrosFiltrados, metrica, pagosPorInscrito);
         const nombresFilas = filas.map(id =>
             camposDisponibles.find(campo => campo.id === id)?.label || id
         );
@@ -3656,16 +3941,14 @@ async function generarReporteGrafico() {
         filaTotalCsv.push(formatearMetricaCsvReporte(totalGeneral, metrica));
         filasCsv.push(filaTotalCsv);
         html += `<td class="p-2 border ${metrica === 'nombres_personas' ? 'text-left whitespace-normal min-w-[14rem]' : 'text-right'} text-indigo-800">${formatearMetricaReporte(totalGeneral, metrica)}</td></tr></tbody></table>`;
-        const filtrosFecha = fechaDesde || fechaHasta
-            ? ` · registro: ${fechaDesde || 'inicio'} a ${fechaHasta || 'hoy'}`
-            : '';
         const filtrosResumen = filtros.map(filtro => {
             const campo = camposDisponibles.find(item => item.id === filtro.campo)?.label || filtro.campo;
             const operador = { igual: '=', contiene: 'contiene', distinto: '≠' }[filtro.operador];
             return `${campo} ${operador} "${filtro.valor}"`;
         }).join(' · ');
         const serieGraficoAplicada = graficoSerie && !['pie', 'doughnut'].includes(tipoGrafico);
-        html += `<p class="text-sm text-gray-600 mt-2">${inscritosFiltrados.length} inscritos${soloDeudores ? ' con saldo pendiente' : ''}${filtrosFecha}${filtrosResumen ? ` · filtros: ${escaparHtmlReporte(filtrosResumen)}` : ''} · ${filasOrdenadas.length} grupos jerárquicos${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · gráfica agrupada por ${escaparHtmlReporte(nombreGrupoGrafico)}${serieGraficoAplicada ? ` y separada por ${escaparHtmlReporte(nombreSerieGrafico)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
+        const etiquetaRegistros = fuenteReporteActual === 'inscritos' ? 'inscritos' : 'registros deportivos';
+        html += `<p class="text-sm text-gray-600 mt-2">${registrosFiltrados.length} ${etiquetaRegistros}${soloDeudores ? ' con saldo pendiente' : ''}${fechaDesde || fechaHasta ? ` · fecha: ${fechaDesde || 'inicio'} a ${fechaHasta || 'hoy'}` : ''}${filtrosResumen ? ` · filtros: ${escaparHtmlReporte(filtrosResumen)}` : ''} · ${filasOrdenadas.length} grupos jerárquicos${columna ? ` · columnas: ${escaparHtmlReporte(nombreColumna)}` : ''} · gráfica agrupada por ${escaparHtmlReporte(nombreGrupoGrafico)}${serieGraficoAplicada ? ` y separada por ${escaparHtmlReporte(nombreSerieGrafico)}` : ''} · ${escaparHtmlReporte(valorConfigurado.label)}</p>`;
         divResumen.innerHTML = html;
         reporteCsvActual = {
             encabezados: [
@@ -3695,7 +3978,7 @@ async function generarReporteGrafico() {
             const colores = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316', '#64748b'];
             contenedorGraficos.replaceChildren();
             metricasGrafico.forEach(metricaGrafico => {
-                const configuracionMetrica = VALORES_REPORTE.find(valor => valor.id === metricaGrafico);
+                const configuracionMetrica = obtenerValoresDisponiblesReporte().find(valor => valor.id === metricaGrafico);
                 const esFinanciera = !!configuracionMetrica?.financiero;
                 const panel = document.createElement('section');
                 panel.className = 'rounded-xl border border-gray-200 bg-gray-50 p-4';

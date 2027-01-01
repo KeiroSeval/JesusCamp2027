@@ -90,6 +90,14 @@
     transition: background-color 150ms ease, color 150ms ease;
 }
 
+.admin-sidebar .competencia-subnav-btn--actividad {
+    width: calc(100% - .5rem);
+    margin-left: .5rem;
+    padding-left: 1rem;
+    font-size: .7rem;
+    font-weight: 600;
+}
+
 .admin-sidebar .competencia-subnav-btn:hover,
 .admin-sidebar .competencia-subnav-btn.is-active {
     background: #eef2ff;
@@ -103,12 +111,6 @@
 .admin-sidebar .competencia-subnav-btn > i {
     flex: 0 0 1rem;
     text-align: center;
-}
-
-.admin-sidebar .competencia-subnav-btn--actividad {
-    padding-left: 1rem;
-    font-size: .7rem;
-    font-weight: 600;
 }
 
 @media (max-width: 767px) {

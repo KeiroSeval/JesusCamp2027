@@ -12,6 +12,10 @@ let configDisciplinaGlobal = { puntos_amarilla: 1, puntos_roja: 3, puntos_blanca
 function clavePartidoSesionCompetencia(actividadId) {
     return `jc_competencia_partido_${actividadId}`;
 }
+
+function claveEventosSesionCompetencia(actividadId) {
+    return `jc_competencia_eventos_${actividadId}`;
+}
 const SQL_DISCIPLINA = `create table if not exists public.jc_disciplina_config (
     id text primary key,
     puntos_amarilla numeric not null default 1,
@@ -458,6 +462,18 @@ function abrirCompetenciasDesdeNav() {
     const panel = document.getElementById('tabCompetencias');
     const submenu = document.getElementById('submenuCompetencias');
     const boton = document.getElementById('navCompetencias');
+    if (!tienePermisoAdmin('competencias')) {
+        const participantesActivo = !document.getElementById('tabParticipantes')?.classList.contains('hidden');
+        if (participantesActivo && submenu && !submenu.classList.contains('hidden')) {
+            submenu.classList.add('hidden');
+            boton?.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        cambiarPestana('participantes');
+        submenu?.classList.remove('hidden');
+        boton?.setAttribute('aria-expanded', 'true');
+        return;
+    }
     if (panel && !panel.classList.contains('hidden') && submenu && !submenu.classList.contains('hidden')) {
         submenu.classList.add('hidden');
         boton?.setAttribute('aria-expanded', 'false');
@@ -1078,13 +1094,15 @@ async function abrirDetalleCompetencia(id) {
     const { data: partidos, error: errorPartidos } = await db.from('jc_partidos')
         .select('*')
         .eq('actividad_id', id)
+        .order('fecha', { ascending: true, nullsFirst: false })
+        .order('orden', { ascending: true })
         .order('created_at', { ascending: true });
     if (errorPartidos) {
         console.error('Error cargando partidos:', errorPartidos);
         detalle.innerHTML = `<p class="rounded-xl bg-red-50 p-3 text-xs text-red-800">No se pudieron cargar los partidos: ${escaparHtml(errorPartidos.message)}</p>`;
         return;
     }
-    partidosCompetenciaGlobal = partidos || [];
+    partidosCompetenciaGlobal = ordenarPartidosCompetencia(partidos || []);
     const finalesCreadas = await asegurarPartidosDeClasificacion(actividad, partidosCompetenciaGlobal);
     if (finalesCreadas) {
         await abrirDetalleCompetencia(id);
@@ -1498,8 +1516,11 @@ function renderizarDetalleCampeonato(actividad) {
             <p class="mb-3 text-[11px] text-gray-500">${actividad.modalidad === 'eliminacion_directa'
         ? 'El calendario crea la primera ronda; registra manualmente las siguientes rondas con los equipos clasificados.'
         : 'Se programa un cruce por cada pareja de equipos. Al finalizar la fase regular, se crea una final entre los dos primeros; con cuatro o más equipos también se programa el partido por el tercer puesto.'}</p>
+            <p class="mb-3 text-[11px] text-gray-500">El calendario se ordena por fecha; usa las flechas para cambiar el orden entre partidos de la misma fecha o sin fecha.</p>
             <div class="overflow-x-auto">${renderizarTablaPartidos(actividad, matches)}</div>
-            <form id="formPartido" class="mt-4 grid grid-cols-1 gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
+            <details id="panelConfiguracionPartido" class="mt-4 rounded-xl border border-gray-200 bg-white">
+                <summary class="cursor-pointer select-none rounded-xl px-3 py-3 text-sm font-bold text-gray-800">Configurar partido o corregir resultado</summary>
+            <form id="formPartido" class="grid grid-cols-1 gap-3 border-t p-3 sm:grid-cols-2 lg:grid-cols-3">
                 <input id="partidoId" type="hidden">
                 <label class="text-xs font-bold text-gray-600">Partido programado
                     <select id="partidoSeleccionar" class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm">
@@ -1547,6 +1568,7 @@ function renderizarDetalleCampeonato(actividad) {
                 </details>
                 <button type="submit" class="rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white sm:col-span-2 lg:col-span-3">Guardar partido / resultado</button>
             </form>
+            </details>
         </div>
         <div class="mt-5 rounded-xl border border-gray-200 p-3 sm:p-4">
             <h4 class="font-bold text-gray-800">Registrar evento individual</h4>
@@ -1583,7 +1605,16 @@ function renderizarDetalleCampeonato(actividad) {
                 <button type="submit" class="rounded-xl bg-gray-900 px-4 py-3 text-sm font-bold text-white">Guardar evento</button>
             </form>
             <div id="marcadorEnVivo" class="mt-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm font-semibold text-indigo-950" aria-live="polite"></div>
-            <div id="listaEventos" class="mt-4">${renderizarEventos(actividad, eventosCompetenciaGlobal)}</div>
+            <label class="mt-4 block text-xs font-bold text-gray-700">Acciones del partido
+                <select id="partidoEventosConsulta" class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm sm:max-w-xl">
+                    ${matches.map(match => `<option value="${escaparHtml(match.id)}">${escaparHtml(match.fecha ? `${formatearFechaDDMMYYYY(match.fecha)} · ` : '')}${escaparHtml(match.fase)}: ${escaparHtml(match.equipo_local)} vs ${escaparHtml(match.equipo_visitante)}${match.estado === 'finalizado' ? ' · Finalizado' : ''}</option>`).join('')}
+                </select>
+            </label>
+            <div id="listaEventos" class="mt-3"></div>
+            <details id="resumenEventosGlobal" class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/40">
+                <summary class="cursor-pointer p-3 text-sm font-bold text-indigo-950">Resumen de todas las acciones (${eventosCompetenciaGlobal.length})</summary>
+                <div id="resumenEventosGlobalContenido" class="space-y-3 p-3 pt-0"></div>
+            </details>
         </div>
         <div class="mt-5">
             <h4 class="mb-2 text-sm font-bold text-gray-800">Tabla de posiciones (fase regular)</h4>
@@ -1597,8 +1628,17 @@ function renderizarDetalleCampeonato(actividad) {
 
     if (actividad.estado !== 'activa') {
         detalle.insertAdjacentHTML('beforeend', `<section class="mt-5 rounded-xl border border-gray-200 p-3 sm:p-4">
-            <h4 class="mb-3 font-bold text-gray-800">Eventos registrados</h4>
-            <div id="listaEventos">${renderizarEventos(actividad, eventosCompetenciaGlobal)}</div>
+            <h4 class="mb-3 font-bold text-gray-800">Acciones de partidos finalizados</h4>
+            <label class="block text-xs font-bold text-gray-700">Acciones del partido
+                <select id="partidoEventosConsulta" class="mt-1 w-full rounded-lg border bg-white p-2.5 text-sm sm:max-w-xl">
+                    ${matches.map(match => `<option value="${escaparHtml(match.id)}">${escaparHtml(match.fecha ? `${formatearFechaDDMMYYYY(match.fecha)} · ` : '')}${escaparHtml(match.fase)}: ${escaparHtml(match.equipo_local)} vs ${escaparHtml(match.equipo_visitante)}</option>`).join('')}
+                </select>
+            </label>
+            <div id="listaEventos" class="mt-3"></div>
+            <details id="resumenEventosGlobal" class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/40">
+                <summary class="cursor-pointer p-3 text-sm font-bold text-indigo-950">Resumen de todas las acciones (${eventosCompetenciaGlobal.length})</summary>
+                <div id="resumenEventosGlobalContenido" class="space-y-3 p-3 pt-0"></div>
+            </details>
         </section>`);
     } else {
         document.getElementById('btnGenerarFixture').addEventListener('click', generarCalendarioCompetencia);
@@ -1609,13 +1649,29 @@ function renderizarDetalleCampeonato(actividad) {
             boton.addEventListener('click', () => {
                 document.getElementById('partidoSeleccionar').value = boton.dataset.partidoId;
                 cargarPartidoEnFormulario(actividad);
+                const consulta = document.getElementById('partidoEventosConsulta');
+                if (consulta) {
+                    consulta.value = boton.dataset.partidoId;
+                    sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), boton.dataset.partidoId);
+                    actualizarListaEventosCompetencia(actividad);
+                }
                 document.getElementById('formPartido').scrollIntoView({ behavior: 'smooth', block: 'center' });
             });
+        });
+        detalle.querySelectorAll('.partido-mover').forEach(boton => {
+            boton.addEventListener('click', () =>
+                reordenarPartidoCompetencia(boton.dataset.partidoId, boton.dataset.direccion));
         });
         document.getElementById('eventoEquipo').addEventListener('change', actualizarJugadoresEvento);
         document.getElementById('eventoPartido').addEventListener('change', () => {
             const partidoId = document.getElementById('eventoPartido').value;
             actualizarEquiposEvento();
+            const consulta = document.getElementById('partidoEventosConsulta');
+            if (consulta && partidoId) {
+                consulta.value = partidoId;
+                sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), partidoId);
+                actualizarListaEventosCompetencia(actividad);
+            }
             if (partidoId) {
                 sessionStorage.setItem(clavePartidoSesionCompetencia(actividad.id), partidoId);
             } else {
@@ -1639,6 +1695,33 @@ function renderizarDetalleCampeonato(actividad) {
         actualizarEquiposEvento();
         actualizarMarcadorEnVivo();
     }
+
+    const selectorEventosConsulta = document.getElementById('partidoEventosConsulta');
+    if (selectorEventosConsulta) {
+        selectorEventosConsulta.addEventListener('change', event => {
+            sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), event.target.value);
+            actualizarListaEventosCompetencia(actividad);
+        });
+        const partidoConsultaInicial = partidosCompetenciaGlobal.find(partido =>
+            String(partido.id) === String(sessionStorage.getItem(claveEventosSesionCompetencia(actividad.id)))
+        ) || partidoCompetenciaActivo || partidosCompetenciaGlobal[0];
+        if (partidoConsultaInicial) {
+            selectorEventosConsulta.value = partidoConsultaInicial.id;
+            sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), partidoConsultaInicial.id);
+        }
+        actualizarListaEventosCompetencia(actividad);
+    }
+
+    detalle.querySelectorAll('.partido-ver').forEach(boton => {
+        boton.addEventListener('click', () => {
+            if (selectorEventosConsulta) {
+                selectorEventosConsulta.value = boton.dataset.partidoId;
+                sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), boton.dataset.partidoId);
+                actualizarListaEventosCompetencia(actividad);
+            }
+            document.getElementById('partidoEventosConsulta')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    });
 
     detalle.querySelectorAll('.partido-eliminar').forEach(boton => {
         boton.addEventListener('click', () => eliminarPartidoCompetencia(boton.dataset.partidoId));
@@ -1709,8 +1792,10 @@ function actualizarMarcadorEnVivo() {
 function renderizarTablaPartidos(actividad, partidos) {
     if (!partidos.length) return '<p class="rounded-xl bg-white p-3 text-xs text-gray-500">Todavía no hay partidos. Genera el calendario inicial o crea un partido manual.</p>';
     return `<table class="competencia-tabla-partidos w-full text-left text-xs">
-        <thead class="bg-white uppercase text-gray-500"><tr><th class="p-2">Fase / fecha</th><th class="p-2">Local</th><th class="p-2">Resultado</th><th class="p-2">Visitante</th><th class="p-2">Estado</th><th class="p-2">Acción</th></tr></thead>
+        <thead class="bg-white uppercase text-gray-500"><tr><th class="p-2">Orden</th><th class="p-2">Fase / fecha</th><th class="p-2">Local</th><th class="p-2">Resultado</th><th class="p-2">Visitante</th><th class="p-2">Estado</th><th class="p-2">Acción</th></tr></thead>
         <tbody class="divide-y">${partidos.map(partido => {
+            const grupoMismaFecha = partidos.filter(item => item.fecha === partido.fecha);
+            const posicionGrupo = grupoMismaFecha.findIndex(item => String(item.id) === String(partido.id));
             const resultado = actividad.tipo === 'futbol'
                 ? (partido.marcador_local === null ? '—' : `${partido.marcador_local} - ${partido.marcador_visitante}${partido.penales_local !== null ? ` (pen. ${partido.penales_local}-${partido.penales_visitante})` : ''}`)
                 : (partido.marcador_local === null
@@ -1719,12 +1804,17 @@ function renderizarTablaPartidos(actividad, partidos) {
                         ? ` (${partido.sets.map(set => `${set.local}-${set.visitante}`).join(', ')})`
                         : ''}`);
             return `<tr>
+                <td class="p-2"><div class="flex gap-1">
+                    <button type="button" data-partido-id="${escaparHtml(partido.id)}" data-direccion="arriba" aria-label="Subir partido" title="Subir partido" class="partido-mover rounded-md border px-2 py-1 font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" ${posicionGrupo === 0 || actividad.estado !== 'activa' ? 'disabled' : ''}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                    <button type="button" data-partido-id="${escaparHtml(partido.id)}" data-direccion="abajo" aria-label="Bajar partido" title="Bajar partido" class="partido-mover rounded-md border px-2 py-1 font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40" ${posicionGrupo === grupoMismaFecha.length - 1 || actividad.estado !== 'activa' ? 'disabled' : ''}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+                </div></td>
                 <td class="p-2">${escaparHtml(partido.fase)}<br><span class="text-gray-500">${escaparHtml(partido.fecha ? formatearFechaDDMMYYYY(partido.fecha) : 'Sin fecha')}</span></td>
                 <td class="p-2 font-semibold">${escaparHtml(partido.equipo_local)}</td>
                 <td class="p-2 text-center font-black">${escaparHtml(resultado)}</td>
                 <td class="p-2 font-semibold">${escaparHtml(partido.equipo_visitante)}</td>
                 <td class="p-2">${partido.estado === 'finalizado' ? 'Finalizado' : 'Programado'}</td>
                 <td class="p-2"><div class="flex gap-1">
+                    <button type="button" data-partido-id="${escaparHtml(partido.id)}" class="partido-ver rounded-lg bg-gray-100 px-2 py-1 font-bold text-gray-700">Ver acciones</button>
                     <button type="button" data-partido-id="${escaparHtml(partido.id)}" class="partido-editar rounded-lg bg-indigo-50 px-2 py-1 font-bold text-indigo-800">${actividad.estado !== 'activa' ? 'Editar' : 'Abrir'}</button>
                     ${partido.estado === 'programado' ? `<button type="button" data-partido-id="${escaparHtml(partido.id)}" class="partido-cerrar rounded-lg bg-emerald-100 px-2 py-1 font-bold text-emerald-800">Cerrar partido</button>` : ''}
                     <button type="button" data-partido-id="${escaparHtml(partido.id)}" class="partido-eliminar rounded-lg bg-rose-100 px-2 py-1 font-bold text-rose-800">Eliminar</button>
@@ -1734,12 +1824,40 @@ function renderizarTablaPartidos(actividad, partidos) {
     </table>`;
 }
 
+async function reordenarPartidoCompetencia(id, direccion) {
+    const actividad = actividadCompetenciaActiva;
+    if (!actividad || !tienePermisoAdmin('competencias')) {
+        return alert('No tienes permiso para reordenar partidos.');
+    }
+    const { data, error } = await db.rpc('jc_admin_partido_reordenar', {
+        p_admin_id: String(adminSesion?.id || ''),
+        p_password_hash: adminHashSesion,
+        p_partido_id: id,
+        p_direccion: direccion
+    });
+    if (error) {
+        console.error('Error reordenando partido:', error);
+        mostrarErrorCompetencias(`No se pudo cambiar el orden del partido: ${error.message}`);
+        return;
+    }
+    if (data !== true && data !== false) {
+        mostrarErrorCompetencias('La base de datos no confirmó el nuevo orden del partido.');
+        return;
+    }
+    if (data) {
+        await registrarLogAuditoria('Partido reordenado', 'Competencias',
+            `Movió un partido ${direccion === 'arriba' ? 'hacia arriba' : 'hacia abajo'} en ${actividad.nombre}.`);
+        await abrirDetalleCompetencia(actividad.id);
+    }
+}
+
 function limpiarFormularioPartido(actividad) {
     partidoCompetenciaActivo = null;
     sessionStorage.removeItem(clavePartidoSesionCompetencia(actividad.id));
     const form = document.getElementById('formPartido');
     if (!form) return;
     form.reset();
+    document.getElementById('panelConfiguracionPartido').open = true;
     document.getElementById('partidoId').value = '';
     document.getElementById('partidoFase').value = 'Fase regular';
     document.getElementById('partidoSeleccionar').value = '';
@@ -1755,6 +1873,7 @@ function cargarPartidoEnFormulario(actividad) {
     }
     const partido = partidosCompetenciaGlobal.find(item => item.id === id);
     if (!partido) return;
+    document.getElementById('panelConfiguracionPartido').open = true;
     partidoCompetenciaActivo = partido;
     sessionStorage.setItem(clavePartidoSesionCompetencia(actividad.id), partido.id);
     document.getElementById('partidoId').value = partido.id;
@@ -1831,6 +1950,10 @@ async function generarCalendarioCompetencia() {
         }
     }
 
+    const siguienteOrden = siguienteOrdenPartido(partidosCompetenciaGlobal, null);
+    fixtures.forEach((partido, indice) => {
+        partido.orden = siguienteOrden + indice;
+    });
     const { error } = await db.from('jc_partidos').insert(fixtures);
     if (error) {
         console.error('Error generando calendario:', error);
@@ -1847,6 +1970,28 @@ function esFaseRegular(partido) {
 
 function claveCruce(equipoA, equipoB) {
     return [equipoA, equipoB].sort((a, b) => a.localeCompare(b, 'es')).join('::');
+}
+
+function siguienteOrdenPartido(partidos, fecha) {
+    return partidos
+        .filter(partido => (partido.fecha || null) === (fecha || null))
+        .reduce((mayor, partido) => Math.max(mayor, Number(partido.orden) || 0), -1) + 1;
+}
+
+function ordenarPartidosCompetencia(partidos) {
+    return [...partidos].sort((a, b) => {
+        const fechaA = a.fecha || '';
+        const fechaB = b.fecha || '';
+        if (fechaA !== fechaB) {
+            if (!fechaA) return 1;
+            if (!fechaB) return -1;
+            return fechaA.localeCompare(fechaB);
+        }
+        const orden = (Number(a.orden) || 0) - (Number(b.orden) || 0);
+        if (orden) return orden;
+        const creacion = String(a.created_at || '').localeCompare(String(b.created_at || ''));
+        return creacion || String(a.id || '').localeCompare(String(b.id || ''));
+    });
 }
 
 async function asegurarPartidosDeClasificacion(actividad, partidos) {
@@ -1892,6 +2037,10 @@ async function asegurarPartidosDeClasificacion(actividad, partidos) {
     }
     if (!fixtures.length) return false;
 
+    const siguienteOrden = siguienteOrdenPartido(partidos, null);
+    fixtures.forEach((partido, indice) => {
+        partido.orden = siguienteOrden + indice;
+    });
     const { error } = await db.from('jc_partidos').insert(fixtures);
     if (error) {
         console.error('Error creando partidos de clasificación:', error);
@@ -2115,8 +2264,30 @@ async function guardarPartidoCompetencia(event) {
         return;
     }
 
+    const id = document.getElementById('partidoId').value;
+    const partidoExistente = partidosCompetenciaGlobal.find(partido =>
+        String(partido.id) === String(id)
+    );
+    let ordenPartido = Number(partidoExistente?.orden) || 0;
+    if (!partidoExistente || (partidoExistente.fecha || null) !== (fechaPartido || null)) {
+        let consultaOrden = db.from('jc_partidos')
+            .select('orden')
+            .eq('actividad_id', actividad.id);
+        consultaOrden = fechaPartido
+            ? consultaOrden.eq('fecha', fechaPartido)
+            : consultaOrden.is('fecha', null);
+        const { data: partidosFecha, error: errorOrden } = await consultaOrden;
+        if (errorOrden) {
+            console.error('Error obteniendo el orden de partidos:', errorOrden);
+            mostrarErrorCompetencias(`No se pudo determinar el orden del partido: ${errorOrden.message}`);
+            return;
+        }
+        ordenPartido = (partidosFecha || []).reduce((mayor, partido) =>
+            Math.max(mayor, Number(partido.orden) || 0), -1) + 1;
+    }
     const payload = {
         actividad_id: actividad.id,
+        orden: ordenPartido,
         equipo_local: equipoLocal,
         equipo_visitante: equipoVisitante,
         fase: document.getElementById('partidoFase').value.trim() || 'Fase regular',
@@ -2181,7 +2352,6 @@ async function guardarPartidoCompetencia(event) {
         }
     }
 
-    const id = document.getElementById('partidoId').value;
     const query = id
         ? await db.from('jc_partidos').update(payload).eq('id', id)
         : await db.from('jc_partidos').insert([payload]);
@@ -2282,22 +2452,95 @@ async function guardarEventoCompetencia(event) {
     }
     eventosCompetenciaGlobal.push(data);
     document.getElementById('eventoNota').value = '';
-    document.getElementById('listaEventos').innerHTML =
-        renderizarEventos(actividad, eventosCompetenciaGlobal);
+    const consultaEventos = document.getElementById('partidoEventosConsulta');
+    if (consultaEventos) {
+        consultaEventos.value = partido.id;
+        sessionStorage.setItem(claveEventosSesionCompetencia(actividad.id), partido.id);
+    }
+    actualizarListaEventosCompetencia(actividad);
     actualizarMarcadorEnVivo();
     await registrarLogAuditoria('Evento deportivo', 'Competencias', `${persona.nombre_completo}: ${payload.tipo} en ${actividad.nombre}.`);
 }
 
-function renderizarEventos(actividad, eventos) {
+function renderizarResumenGlobalEventos(actividad, eventos) {
+    const etiquetas = {
+        gol: 'Goles',
+        amarilla: 'Tarjetas amarillas',
+        roja: 'Tarjetas rojas',
+        punto: 'Puntos',
+        saque: 'Saques / ace',
+        bloqueo: 'Bloqueos',
+        saque_incorrecto: 'Saques incorrectos',
+        otro: 'Otros'
+    };
+    const tipos = new Map();
+    eventos.forEach(evento => tipos.set(evento.tipo, (tipos.get(evento.tipo) || 0) + 1));
+    const puntos = actividad.tipo === 'futbol'
+        ? tipos.get('gol') || 0
+        : ['punto', 'saque', 'bloqueo', 'saque_incorrecto']
+            .reduce((total, tipo) => total + (tipos.get(tipo) || 0), 0);
+    const tarjetas = [...tipos.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, 'es'))
+        .map(([tipo, cantidad]) => `
+            <div class="rounded-lg border border-gray-200 bg-white p-3">
+                <p class="text-[10px] font-bold uppercase text-gray-500">${escaparHtml(etiquetas[tipo] || tipo)}</p>
+                <p class="mt-1 text-lg font-black text-gray-900">${cantidad.toLocaleString('es-BO')}</p>
+            </div>`).join('');
+    return `<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div class="rounded-lg border border-indigo-200 bg-white p-3">
+            <p class="text-[10px] font-bold uppercase text-indigo-700">Acciones registradas</p>
+            <p class="mt-1 text-lg font-black text-indigo-950">${eventos.length.toLocaleString('es-BO')}</p>
+        </div>
+        <div class="rounded-lg border border-indigo-200 bg-white p-3">
+            <p class="text-[10px] font-bold uppercase text-indigo-700">${actividad.tipo === 'futbol' ? 'Goles' : 'Acciones que suman puntos'}</p>
+            <p class="mt-1 text-lg font-black text-indigo-950">${puntos.toLocaleString('es-BO')}</p>
+        </div>
+        ${tarjetas}
+    </div>
+    <details class="rounded-lg border border-gray-200 bg-white">
+        <summary class="cursor-pointer p-3 text-xs font-bold text-gray-700">Ver registro completo de todos los partidos</summary>
+        <div class="overflow-x-auto p-2">${renderizarEventos(actividad, eventos, true)}</div>
+    </details>`;
+}
+
+function actualizarListaEventosCompetencia(actividad) {
+    const selector = document.getElementById('partidoEventosConsulta');
+    const lista = document.getElementById('listaEventos');
+    if (!selector || !lista) return;
+    const partidoId = selector.value;
+    const eventosPartido = filtrarEventosPartido(eventosCompetenciaGlobal, partidoId);
+    const partido = partidosCompetenciaGlobal.find(item => String(item.id) === String(partidoId));
+    lista.innerHTML = `<h5 class="mb-2 text-xs font-bold text-gray-700">${partido
+        ? `${escaparHtml(partido.equipo_local)} vs ${escaparHtml(partido.equipo_visitante)} · ${partido.estado === 'finalizado' ? 'Finalizado' : 'Programado'}`
+        : 'Selecciona un partido'}</h5>${renderizarEventos(actividad, eventosPartido)}`;
+    const resumen = document.getElementById('resumenEventosGlobal');
+    const contenido = document.getElementById('resumenEventosGlobalContenido');
+    if (resumen && contenido) {
+        const abierto = resumen.open;
+        resumen.querySelector('summary').textContent =
+            `Resumen de todas las acciones (${eventosCompetenciaGlobal.length})`;
+        contenido.innerHTML = renderizarResumenGlobalEventos(actividad, eventosCompetenciaGlobal);
+        resumen.open = abierto;
+    }
+}
+
+function filtrarEventosPartido(eventos, partidoId) {
+    return eventos.filter(evento => String(evento.partido_id) === String(partidoId));
+}
+
+function renderizarEventos(actividad, eventos, incluirPartido = false) {
     if (!eventos.length) return '<p class="text-xs text-gray-500">No hay eventos individuales registrados.</p>';
     const etiquetas = { gol: 'Gol', amarilla: 'Tarjeta amarilla', roja: 'Tarjeta roja', punto: 'Punto', saque: 'Saque / ace', bloqueo: 'Bloqueo', saque_incorrecto: 'Saque incorrecto', otro: 'Otro' };
     return `<div class="overflow-x-auto">    <table class="competencia-tabla-eventos w-full text-left text-xs">
-        <thead class="bg-gray-50 uppercase text-gray-500"><tr><th class="p-2">Evento</th><th class="p-2">Jugador</th><th class="p-2">Equipo</th><th class="p-2">${actividad.tipo === 'futbol' ? 'Minuto' : 'Set'}</th><th class="p-2">Nota</th><th class="p-2">Acciones</th></tr></thead>
+        <thead class="bg-gray-50 uppercase text-gray-500"><tr>${incluirPartido ? '<th class="p-2">Partido</th>' : ''}<th class="p-2">Evento</th><th class="p-2">Jugador</th><th class="p-2">Equipo</th><th class="p-2">${actividad.tipo === 'futbol' ? 'Minuto' : 'Set'}</th><th class="p-2">Nota</th><th class="p-2">Acciones</th></tr></thead>
         <tbody class="divide-y">${eventos.map(item => {
             const partidoCerrado = partidosCompetenciaGlobal.find(partido =>
                 String(partido.id) === String(item.partido_id)
             )?.estado === 'finalizado';
-            return `<tr><td class="p-2 font-semibold">${escaparHtml(etiquetas[item.tipo] || item.tipo)}</td><td class="p-2">${escaparHtml(item.nombre_jugador)}</td><td class="p-2">${escaparHtml(item.equipo)}</td><td class="p-2">${item.minuto ?? item.set_numero ?? '—'}</td><td class="p-2">${escaparHtml(item.observacion || '')}</td>
+            const partido = partidosCompetenciaGlobal.find(actual =>
+                String(actual.id) === String(item.partido_id)
+            );
+            return `<tr>${incluirPartido ? `<td class="p-2 font-semibold">${escaparHtml(partido ? `${partido.equipo_local} vs ${partido.equipo_visitante}` : '')}</td>` : ''}<td class="p-2 font-semibold">${escaparHtml(etiquetas[item.tipo] || item.tipo)}</td><td class="p-2">${escaparHtml(item.nombre_jugador)}</td><td class="p-2">${escaparHtml(item.equipo)}</td><td class="p-2">${item.minuto ?? item.set_numero ?? '—'}</td><td class="p-2">${escaparHtml(item.observacion || '')}</td>
                 <td class="p-2">${partidoCerrado ? '<span class="text-gray-400">Partido cerrado</span>' : `<div class="flex gap-1">
                     <button type="button" onclick="editarEventoCompetencia(decodeURIComponent('${argumentoSeguroJs(item.id)}'))" class="rounded-lg bg-yellow-100 px-2 py-1 font-bold text-yellow-900">Editar</button>
                     <button type="button" onclick="eliminarEventoCompetencia(decodeURIComponent('${argumentoSeguroJs(item.id)}'))" class="rounded-lg bg-rose-100 px-2 py-1 font-bold text-rose-800">Eliminar</button>

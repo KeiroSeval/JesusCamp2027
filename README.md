@@ -91,6 +91,13 @@ también esa elección. El editor se abre desde «Crear reporte» o «Editar rep
 y la tabla y las gráficas se pueden contraer por separado. En tablas con varios
 niveles de fila, las flechas de cada grupo y los controles en sus encabezados
 contraen o expanden filas hijas.
+Después aplica
+`database/migrations/20270101_jc_orden_partidos_y_fuente_reportes.sql` para
+ordenar los partidos por fecha y permitir reordenarlos dentro de la misma fecha
+(o del grupo sin fecha), además de habilitar las fuentes «Acciones deportivas» y
+«Resultados de partidos» en reportes dinámicos. El permiso `competencias`
+controla el acceso a esas fuentes y al reordenamiento; las plantillas guardan
+también la fuente seleccionada.
 El reporte de camas cuenta inscritos cuya categoría tiene `incluye_cama`; no
 representa inventario físico ni preinscripciones pendientes. El reporte por
 administrador usa `responsable_staff_id`, que es la asignación actual de
